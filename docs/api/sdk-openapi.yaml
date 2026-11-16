@@ -3,8 +3,9 @@ info:
   title: First Five SDK API
   version: "1.0.0"
   description: |
-    Endpoints used by the separately developed First Five browser SDK.
-    Narrative contract: docs/integrations/SDK_INTEGRATION.md.
+    Endpoints used by the separately developed First Five browser and mobile SDKs.
+    Narrative contract: docs/integrations/SDK_INTEGRATION.md (contract v1.1 in §13).
+    Mobile SDKs: docs/integrations/MOBILE_SDK_INTEGRATION.md.
     Types/schemas: packages/sdk-contract/src/index.ts.
 servers:
   - url: https://first-five.onrender.com
@@ -13,7 +14,17 @@ components:
     sdkCredential:
       type: http
       scheme: bearer
-      description: Scoped setup/live credential returned by POST /api/sdk/exchange. Never place it in URLs.
+      description: Scoped setup/live credential returned by POST /api/sdk/exchange or POST /api/sdk/pair. Never place it in URLs.
+  parameters:
+    AppIdentity:
+      in: header
+      name: x-firstfive-app
+      required: false
+      description: |
+        Contract v1.1. Native apps send `<ios|android>:<bundle or application ID>` instead of a browser Origin,
+        e.g. `android:com.acme.shop`. Checked against the project's allowlist like Origin; a browser Origin
+        always wins. A consistency check only: tickets and credentials remain the only authorization.
+      schema: { type: string, pattern: "^(ios|android):[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+$" }
   schemas:
     Error:
       type: object
@@ -66,6 +77,19 @@ components:
             answer_kind: { type: string, enum: [one_tap, text, voice] }
             answer: { type: string, minLength: 1, maxLength: 280 }
             suppressed_reason: { type: string, enum: [max_per_session, cooldown, typing, sensitive_field, panel_busy] }
+    ExchangeResponse:
+      type: object
+      properties:
+        credential: { type: string }
+        mode: { type: string, enum: [setup, live] }
+        expires_at: { type: string, format: date-time }
+        project_id: { type: string }
+        study: { $ref: "#/components/schemas/StudyInfo" }
+        setup:
+          type: object
+          properties:
+            setup_session_id: { type: string }
+            expires_at: { type: string, format: date-time }
     StudyInfo:
       type: object
       properties:
@@ -111,13 +135,16 @@ paths:
       parameters:
         - { in: query, name: project_id, required: true, schema: { type: string } }
         - { in: query, name: sdk_version, required: false, schema: { type: string } }
+        - { $ref: "#/components/parameters/AppIdentity" }
       responses:
-        "200": { description: Configuration }
+        "200": { description: "Configuration, including contract_version 1 and contract_revision 2 (contract v1.1)" }
         "403": { description: origin_not_allowed, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "404": { description: not_found }
   /api/sdk/exchange:
     post:
       summary: Exchange a one-time setup or launch ticket for a scoped credential
+      parameters:
+        - { $ref: "#/components/parameters/AppIdentity" }
       requestBody:
         required: true
         content:
@@ -135,27 +162,49 @@ paths:
           description: Credential issued
           content:
             application/json:
-              schema:
-                type: object
-                properties:
-                  credential: { type: string }
-                  mode: { type: string, enum: [setup, live] }
-                  expires_at: { type: string, format: date-time }
-                  project_id: { type: string }
-                  study: { $ref: "#/components/schemas/StudyInfo" }
-                  setup:
-                    type: object
-                    properties:
-                      setup_session_id: { type: string }
-                      expires_at: { type: string, format: date-time }
+              schema: { $ref: "#/components/schemas/ExchangeResponse" }
         "403": { description: origin_not_allowed }
         "404": { description: not_found }
+        "410": { description: ticket_consumed | ticket_expired | session_expired }
+        "429": { description: rate_limited }
+  /api/sdk/pair:
+    post:
+      summary: "Contract v1.1: redeem an app pairing code for a scoped credential (same one-time ticket as the link)"
+      description: |
+        Used by app SDKs when the launch or setup link can't open the app. Rate limited to 5 requests per
+        minute per IP; each wrong code also counts against the project's newest open code, which is
+        invalidated after 5 misses.
+      parameters:
+        - { $ref: "#/components/parameters/AppIdentity" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [project_id, code]
+              properties:
+                project_id: { type: string, pattern: "^ffp_[a-z0-9]{8,40}$" }
+                code: { type: string, pattern: "^[0-9A-HJKMNP-TV-Z]{8}$", description: "8 Crockford base32 characters, uppercase" }
+                sdk_version: { type: string, maxLength: 40 }
+      responses:
+        "200":
+          description: Credential issued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExchangeResponse" }
+        "400": { description: invalid_request }
+        "403": { description: origin_not_allowed }
+        "404": { description: not_found (wrong code) }
         "410": { description: ticket_consumed | ticket_expired | session_expired }
         "429": { description: rate_limited }
   /api/sdk/session:
     get:
       summary: Current authorized session state (recovery and goal acknowledgement)
       security: [{ sdkCredential: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/AppIdentity" }
       responses:
         "200": { description: Session state }
         "401": { description: unauthenticated }
@@ -164,6 +213,8 @@ paths:
     post:
       summary: Ingest a batch of validated events
       security: [{ sdkCredential: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/AppIdentity" }
       requestBody:
         required: true
         content:
@@ -175,6 +226,8 @@ paths:
               properties:
                 schema_version: { const: 1 }
                 sdk_version: { type: string }
+                platform: { type: string, enum: [web, ios, android], description: "Contract v1.1; omitted means web. Must match the project, else every event is rejected with wrong_platform." }
+                app_version: { type: string, maxLength: 40, description: Contract v1.1 }
                 events:
                   type: array
                   minItems: 1
@@ -198,7 +251,7 @@ paths:
                         event_id: { type: [string, "null"] }
                         code:
                           type: string
-                          enum: [invalid_schema, wrong_project, wrong_study, wrong_session, wrong_mode, setup_only_event, clock_skew, after_deadline, session_finalized, custom_event_not_allowed, prompts_off, voice_not_enabled]
+                          enum: [invalid_schema, wrong_project, wrong_study, wrong_session, wrong_mode, setup_only_event, clock_skew, after_deadline, session_finalized, custom_event_not_allowed, prompts_off, voice_not_enabled, wrong_platform]
                         message: { type: string }
                   goal:
                     type: [object, "null"]
@@ -215,6 +268,8 @@ paths:
     post:
       summary: End a live task (flush events first); returns the feedback handoff URL
       security: [{ sdkCredential: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/AppIdentity" }
       requestBody:
         required: true
         content:
@@ -242,5 +297,7 @@ paths:
     post:
       summary: End the builder's setup walkthrough
       security: [{ sdkCredential: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/AppIdentity" }
       responses:
         "200": { description: Finished }

@@ -1,4 +1,4 @@
-import { EASE_SCALE, FINAL_REASON_LABELS, type SessionDetail, describeCustomEventDetails } from "@firstfive/shared";
+import { EASE_SCALE, FINAL_REASON_LABELS, PROMPT_TRIGGER_LABELS, type SessionDetail, describeCustomEventDetails } from "@firstfive/shared";
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Flag, Repeat, Undo2 } from "lucide-react";
@@ -56,7 +56,13 @@ export function SessionDetailPage({ apiPath, backTo }: { apiPath?: string; backT
                   <span
                     className={clsx(
                       "relative mt-1 h-[15px] w-[15px] shrink-0 rounded-full border-2",
-                      e.isGoal ? "border-success bg-success" : e.name === "ff_client_error" ? "border-danger bg-danger-soft" : "border-accent bg-surface",
+                      e.isGoal
+                        ? "border-success bg-success"
+                        : e.name === "ff_client_error"
+                          ? "border-danger bg-danger-soft"
+                          : e.prompt
+                            ? "border-warning bg-surface"
+                            : "border-accent bg-surface",
                     )}
                     aria-hidden
                   />
@@ -79,6 +85,8 @@ export function SessionDetailPage({ apiPath, backTo }: { apiPath?: string; backT
                         </Pill>
                       )}
                     </div>
+                    {e.prompt?.answer && <p className="mt-1 border-l-2 border-accent/40 pl-3 text-sm italic">“{e.prompt.answer}”</p>}
+                    {e.prompt?.stepLabel && <div className="mt-0.5 text-xs text-ink-soft">Intended step: {e.prompt.stepLabel}</div>}
                     {e.name === "ff_custom_event" && describeCustomEventDetails(e.details) && (
                       <div className="mt-0.5 text-xs text-ink-soft">{describeCustomEventDetails(e.details)}</div>
                     )}
@@ -96,13 +104,31 @@ export function SessionDetailPage({ apiPath, backTo }: { apiPath?: string; backT
         <Card>
           <CardHeader title="What they told us" />
           <div className="space-y-5 p-5 sm:p-6">
-            {answered.length === 0 && (
+            {s.inTaskAnswers.length > 0 && (
+              <div>
+                <div className="text-sm font-medium">During the task: “What were you expecting here?”</div>
+                <ul className="mt-1 space-y-2">
+                  {s.inTaskAnswers.map((a) => (
+                    <li key={a.eventId} className="text-sm">
+                      <p className="whitespace-pre-line border-l-2 border-accent/40 pl-3 italic">“{a.answer}”</p>
+                      <div className="mt-0.5 pl-3 text-xs text-ink-muted">
+                        {[a.pagePath && `On ${a.pagePath}`, a.stepLabel && `intended step: ${a.stepLabel}`, PROMPT_TRIGGER_LABELS[a.trigger] ?? a.trigger, `+${formatDuration(a.offsetMs)}`]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {answered.length === 0 && s.inTaskAnswers.length === 0 && (
               <p className="text-sm text-ink-muted">{s.status === "dropped" ? "Reason unknown — this participant didn't leave feedback." : "We don't have an explanation from this participant."}</p>
             )}
             {s.feedback.map((f) => (
               <div key={f.questionKey}>
                 <div className="text-sm font-medium">{f.questionText}</div>
                 {f.questionSource === "fallback" && <div className="text-xs text-ink-muted">Standard question</div>}
+                {f.questionSource === "anchored" && <div className="text-xs text-ink-muted">About a question they didn't answer during the task</div>}
                 <div className="mt-1 text-sm">
                   {f.status === "answered" ? (
                     f.choice ? (

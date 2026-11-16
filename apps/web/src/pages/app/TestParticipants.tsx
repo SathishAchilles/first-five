@@ -1,4 +1,4 @@
-import { FINAL_REASON_LABELS, type SessionListItem, type SessionStatus, describeCustomEvent, type EventDetails } from "@firstfive/shared";
+import { FINAL_REASON_LABELS, PROMPT_TRIGGER_LABELS, type SessionListItem, type SessionStatus, describeCustomEvent, type EventDetails } from "@firstfive/shared";
 import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Users } from "lucide-react";
@@ -114,7 +114,9 @@ export function describeEvent(e: {
   label: string | null;
   customName?: string | null;
   details?: EventDetails | null;
+  prompt?: { trigger: string; stepLabel: string | null } | null;
 }) {
+  const asked = e.prompt ? ` · ${PROMPT_TRIGGER_LABELS[e.prompt.trigger] ?? e.prompt.trigger}` : "";
   switch (e.name) {
     case "ff_page_viewed":
       return `Viewed ${e.pagePath}`;
@@ -130,6 +132,12 @@ export function describeEvent(e: {
       return "Website reported reaching the goal";
     case "ff_activity":
       return "Active on page";
+    case "ff_prompt_shown":
+      return `Asked “What were you expecting here?”${e.pagePath ? ` on ${e.pagePath}` : ""}${asked}`;
+    case "ff_prompt_answered":
+      return `Answered the in-task question${e.pagePath ? ` on ${e.pagePath}` : ""}`;
+    case "ff_prompt_dismissed":
+      return `Closed the in-task question without answering${e.pagePath ? ` on ${e.pagePath}` : ""}`;
     default:
       return e.name;
   }

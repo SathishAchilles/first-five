@@ -282,6 +282,19 @@ export interface TimelinePrompt {
   answer: string | null;
 }
 
+/** An answer the tester gave on the in-task question card. */
+export interface InTaskAnswerDto {
+  eventId: string;
+  at: string;
+  offsetMs: number;
+  pagePath: string | null;
+  trigger: string;
+  stepIndex: number | null;
+  stepLabel: string | null;
+  answerKind: string | null;
+  answer: string;
+}
+
 export interface FeedbackAnswerDto {
   responseId: string | null;
   questionKey: string;
@@ -299,6 +312,7 @@ export interface SessionDetail extends SessionListItem {
   goalVerifiedAt: string | null;
   timeline: TimelineEvent[];
   feedback: FeedbackAnswerDto[];
+  inTaskAnswers: InTaskAnswerDto[];
 }
 
 export interface FindingDto {

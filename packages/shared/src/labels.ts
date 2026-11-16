@@ -43,6 +43,17 @@ export const FINAL_REASON_LABELS: Record<string, string> = {
   consent_withdrawn: "Withdrew consent",
 };
 
+/** Why the in-task question card appeared. */
+export const PROMPT_TRIGGER_LABELS: Record<string, string> = {
+  off_path: "Left the intended path",
+  stall: "No progress for a while",
+  rage_click: "Clicked the same thing repeatedly",
+  dead_click: "Clicked something that didn't respond",
+  back_and_forth: "Went back and forth",
+  form_error: "Hit a form error",
+  stuck: "Tapped “I'm stuck”",
+};
+
 export const FEEDBACK_STATUS_LABELS = {
   not_prompted: "Not asked yet",
   awaiting: "Waiting for answers",

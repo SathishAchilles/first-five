@@ -6,6 +6,7 @@ import { providerStatus } from "../integrations/registry";
 import { scheduleOutboxDispatch } from "./maintenance";
 import { computeStudyMetrics } from "./metrics";
 import { readAnalyticsSnapshot, refreshInBackground } from "./posthog-metrics";
+import { inTaskAnswers, intendedSteps } from "./prompts";
 import { listReportsForStudy } from "./reports";
 import { reconcileExpired } from "./sessions";
 import { getOwnedStudy, getStudyDetail } from "./studies";
@@ -150,7 +151,9 @@ export async function getSessionDetail(ctx: AppContext, userId: string, sessionI
     where: { id: s.id },
     include: { invite: true, events: true, responses: { include: { question: true } }, questions: true },
   });
-  const a = analyzeTimeline(fresh.events, { startedAt: fresh.startedAt, verifiedGoalEventId: fresh.verifiedGoalEventId });
+  const version = await ctx.db.studyVersion.findUniqueOrThrow({ where: { id: fresh.studyVersionId } });
+  const stepLabels = intendedSteps(version).map((st) => st.label);
+  const a = analyzeTimeline(fresh.events, { startedAt: fresh.startedAt, verifiedGoalEventId: fresh.verifiedGoalEventId, stepLabels });
   return {
     ...toListItem(fresh),
     studyId: fresh.studyId,
@@ -158,6 +161,17 @@ export async function getSessionDetail(ctx: AppContext, userId: string, sessionI
     goalVerifiedAt: fresh.goalVerifiedAt?.toISOString() ?? null,
     timeline: a.timeline,
     feedback: feedbackFor(fresh, fresh.questions),
+    inTaskAnswers: inTaskAnswers(fresh.events).map((e) => ({
+      eventId: e.eventId,
+      at: e.clientTimestamp.toISOString(),
+      offsetMs: Math.max(0, e.clientTimestamp.getTime() - fresh.startedAt.getTime()),
+      pagePath: e.pagePath,
+      trigger: e.prompt.trigger,
+      stepIndex: e.prompt.stepIndex,
+      stepLabel: e.prompt.stepIndex == null ? null : (stepLabels[e.prompt.stepIndex] ?? null),
+      answerKind: e.prompt.answerKind,
+      answer: e.prompt.answer,
+    })),
   };
 }
 

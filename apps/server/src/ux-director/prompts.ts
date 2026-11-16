@@ -101,6 +101,15 @@ export function platformClause(platform: EvidencePackage["study"]["platform"] | 
   return `\n\nThis is an ${PLATFORM_NAMES[platform]} app. \`route\` is a screen route, not a URL. Name screens and element identifiers. Don't suggest browser or URL changes. Treat attempts flagged late_delivery as connectivity issues, not usability failures.`;
 }
 
+/**
+ * Participant-facing variant for the Q2 question on app studies: screens, not
+ * pages, and nothing about URLs or browsers. Empty for websites, so Q2 stays byte-identical.
+ */
+export function q2PlatformClause(platform: EvidencePackage["study"]["platform"] | undefined): string {
+  if (platform !== "ios" && platform !== "android") return "";
+  return `\n\nThis attempt was in an ${PLATFORM_NAMES[platform]} app, not on a website. \`route\` is a screen route: say "screen" instead of "page", and never mention URLs, links, websites or the browser.`;
+}
+
 const evidence = (value: unknown) => `<evidence>\n${JSON.stringify(value)}\n</evidence>`;
 
 /** Study definition shared by every map and reduce call of a run (the cached prefix). */

@@ -35,7 +35,7 @@ async function ensureQuestions(ctx: AppContext, sessionId: string): Promise<Inte
   const existing = await ctx.db.interviewQuestion.findMany({ where: { studySessionId: sessionId }, orderBy: { position: "asc" } });
   if (existing.length >= 3) return existing;
 
-  const session = await ctx.db.studySession.findUniqueOrThrow({ where: { id: sessionId }, include: { studyVersion: true, events: true, study: true } });
+  const session = await ctx.db.studySession.findUniqueOrThrow({ where: { id: sessionId }, include: { studyVersion: true, events: true, study: { include: { project: { select: { platform: true } } } } } });
   // An in-task question the tester didn't answer (or, without prompt events, the first detour off the
   // intended path) anchors Q2 to that step, for studies with in-task questions on.
   // Otherwise the contextual question, only when the UX Director is genuinely connected; otherwise the neutral fallback.
@@ -55,6 +55,7 @@ async function ensureQuestions(ctx: AppContext, sessionId: string): Promise<Inte
         ctx.providers.uxDirector.generateContextualQuestion(
           {
             sessionPublicId: session.publicId,
+            platform: session.study.project.platform,
             task: session.studyVersion.task,
             goal: { type: session.studyVersion.goalType, target: session.studyVersion.goalTarget },
             outcome: session.status,

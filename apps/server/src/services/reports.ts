@@ -157,9 +157,18 @@ function toSummary(r: Report, studyName: string, findingCount: number): ReportSu
   };
 }
 
-export function codingAssistantPrompt(args: { websiteUrl: string; task: string; finding: Pick<ReportFinding, "title" | "observed" | "suggestion" | "retestMetric"> }) {
+const APP_PLATFORM_NAMES = { ios: "iOS", android: "Android" } as const;
+
+export function codingAssistantPrompt(args: {
+  websiteUrl: string;
+  /** App projects: named by platform and app ID instead of the launch link. */
+  app?: { platform: "ios" | "android"; appId: string } | null;
+  task: string;
+  finding: Pick<ReportFinding, "title" | "observed" | "suggestion" | "retestMetric">;
+}) {
+  const product = args.app ? `${APP_PLATFORM_NAMES[args.app.platform]} app (${args.app.appId})` : `website (${args.websiteUrl})`;
   const lines = [
-    `I'm improving my website (${args.websiteUrl}). In a usability test, participants were asked to: "${args.task}".`,
+    `I'm improving my ${product}. In a usability test, participants were asked to: "${args.task}".`,
     `Finding: ${args.finding.title}.`,
     `What we observed: ${args.finding.observed}`,
   ];
@@ -170,7 +179,7 @@ export function codingAssistantPrompt(args: { websiteUrl: string; task: string; 
   return lines.join("\n");
 }
 
-async function toFindingDto(ctx: AppContext, f: ReportFinding, websiteUrl: string, task: string): Promise<FindingDto> {
+async function toFindingDto(ctx: AppContext, f: ReportFinding, websiteUrl: string, task: string, app?: { platform: "ios" | "android"; appId: string } | null): Promise<FindingDto> {
   const ids = [...new Set([...f.supportingSessionIds, ...f.counterSessionIds])];
   const sessions = ids.length
     ? await ctx.db.studySession.findMany({ where: { id: { in: ids } }, include: { invite: true } })
@@ -193,7 +202,7 @@ async function toFindingDto(ctx: AppContext, f: ReportFinding, websiteUrl: strin
     supportingSessions: f.supportingSessionIds.map(ref).filter((x): x is NonNullable<typeof x> => x != null),
     counterSessions: f.counterSessionIds.map(ref).filter((x): x is NonNullable<typeof x> => x != null),
     source: f.source as FindingDto["source"],
-    assistantPrompt: f.improvementPrompt ?? codingAssistantPrompt({ websiteUrl, task, finding: f }),
+    assistantPrompt: f.improvementPrompt ?? codingAssistantPrompt({ websiteUrl, app, task, finding: f }),
     confidenceScore: f.confidenceScore,
     recommendationScore: f.recommendationScore,
   };
@@ -230,14 +239,16 @@ async function buildReportDetail(ctx: AppContext, reportId: string): Promise<Rep
   const report = await ctx.db.report.findUniqueOrThrow({
     where: { id: reportId },
     include: {
-      study: { include: { project: true } },
+      study: { include: { project: { include: { app: true } } } },
       findings: { orderBy: [{ position: "asc" }, { createdAt: "asc" }] },
       approvals: { include: { reviewer: true }, orderBy: { createdAt: "asc" } },
       agentRun: { select: { externalRunId: true } },
     },
   });
   const version = await ctx.db.studyVersion.findUniqueOrThrow({ where: { studyId_version: { studyId: report.studyId, version: report.studyVersion } } });
-  const findings = await Promise.all(report.findings.map((f) => toFindingDto(ctx, f, report.study.project.websiteUrl, version.task)));
+  const project = report.study.project;
+  const app = project.app && project.platform !== "web" ? { platform: project.platform, appId: project.app.appId } : null;
+  const findings = await Promise.all(report.findings.map((f) => toFindingDto(ctx, f, project.websiteUrl, version.task, app)));
   return {
     ...toSummary(report, report.study.name, report.findings.length),
     platform: report.study.project.platform,

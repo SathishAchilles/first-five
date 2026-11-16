@@ -9,7 +9,7 @@
 import type { AppConfig } from "../config";
 import { GeminiModelClient } from "../ux-director/gemini-model";
 import { ModelClient, ModelCallError, type CallUsage, type ModelRequest, type ModelResult } from "../ux-director/model";
-import { Q2_SYSTEM } from "../ux-director/prompts";
+import { Q2_SYSTEM, q2PlatformClause } from "../ux-director/prompts";
 import { Q2OutputSchema } from "../ux-director/schemas";
 import type { HealthResult } from "./posthog";
 import type { z } from "zod/v4";
@@ -31,6 +31,8 @@ export interface SessionSummaryForQuestion {
   goal: { type: string; target: string };
   outcome: "completed" | "dropped" | "pending" | "invalid";
   events: QuestionEvent[];
+  /** Omitted or "web" for websites; app studies get screen wording. */
+  platform?: "web" | "ios" | "android";
 }
 
 export interface ContextualQuestion {
@@ -89,7 +91,7 @@ export class InHouseUxDirector implements UxDirectorProvider {
       model: this.config.UX_DIRECTOR_MODEL_Q2,
       effort: "low",
       maxTokens: 4000,
-      system: Q2_SYSTEM,
+      system: Q2_SYSTEM + q2PlatformClause(summary.platform),
       input: `Write the contextual question for this attempt:\n<evidence>\n${JSON.stringify({
         task: summary.task,
         goal: summary.goal,

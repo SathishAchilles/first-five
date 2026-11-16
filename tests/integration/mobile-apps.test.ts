@@ -4,7 +4,9 @@
  * hand-built contract fixtures, as in tests/contract; they are not the mobile SDKs.
  */
 import { randomUUID } from "node:crypto";
+import type { StudyMetrics } from "@firstfive/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { buildEvidence } from "../../apps/server/src/services/evidence";
 import { connectedProject, createHarness, json, launchedStudy, resetDb, SITE, sdkEvent, signupWithAccess, startParticipant, type Harness } from "../setup/harness";
 
 let h: Harness;
@@ -305,6 +307,15 @@ describe("app studies", () => {
     });
     s = await h.db.studySession.findUniqueOrThrow({ where: { id: session.id } });
     expect(s.dataQualityFlags).toEqual(["late_delivery"]);
+
+    // The UX Director evidence names the platform and marks the late events and attempt.
+    const studyRow = await h.db.study.findUniqueOrThrow({ where: { publicId: study.publicId } });
+    const metrics = { completed: 0, dropped: 1, pending: 0, finalized: 1, medianCompletionMs: null, feedbackCoverage: { numerator: 0 } } as unknown as StudyMetrics;
+    const { pkg } = await buildEvidence(h.ctx, { studyId: studyRow.id, studyPublicId: study.publicId, version: 1, snapshotId: randomUUID(), snapshotAt: new Date(), metrics });
+    expect(pkg.study.platform).toBe("android");
+    const evidenceSession = pkg.sessions.find((x) => x.session_id === p.attempt.sessionId)!;
+    expect(evidenceSession.data_quality_flag).toBe("late_delivery");
+    expect(evidenceSession.events.find((e) => e.event_id === goal.event_id)?.late_delivery).toBe(true);
   });
 
   it("keeps website studies on the website link with no pairing code", async () => {

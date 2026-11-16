@@ -89,6 +89,18 @@ Rate each criterion from 1 (very weak) to 5 (very strong), each with a one-line 
 - stays_in_evidence: does it avoid claims, numbers or assumptions beyond the evidence? 5 = nothing invented; 1 = invents statistics, user segments or facts.
 ${DATA_RULES}`;
 
+const PLATFORM_NAMES = { ios: "iOS", android: "Android" } as const;
+
+/**
+ * Extra rules for app studies, appended to the map, reduce and scorer system
+ * prompts. Empty for websites (and for packages stored before apps existed),
+ * so website prompts stay byte-identical.
+ */
+export function platformClause(platform: EvidencePackage["study"]["platform"] | undefined): string {
+  if (platform !== "ios" && platform !== "android") return "";
+  return `\n\nThis is an ${PLATFORM_NAMES[platform]} app. \`route\` is a screen route, not a URL. Name screens and element identifiers. Don't suggest browser or URL changes. Treat attempts flagged late_delivery as connectivity issues, not usability failures.`;
+}
+
 const evidence = (value: unknown) => `<evidence>\n${JSON.stringify(value)}\n</evidence>`;
 
 /** Study definition shared by every map and reduce call of a run (the cached prefix). */

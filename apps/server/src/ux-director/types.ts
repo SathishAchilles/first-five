@@ -11,6 +11,8 @@ export interface EvidenceEvent {
   element_key: string | null;
   element_label: string | null;
   t_ms: number;
+  /** Present (true) when the event happened in time but reached the server after the deadline grace (device offline). */
+  late_delivery?: true;
   /** Present on ff_custom_event: the event's name. */
   custom_event?: string;
   /** Present on ff_custom_event: filtered, non-sensitive properties (design D6). */
@@ -45,6 +47,8 @@ export interface EvidenceSession {
 export interface EvidencePackage {
   study: {
     study_id: string;
+    /** Packages stored before apps were supported have no platform; treat that as web. */
+    platform: "web" | "ios" | "android";
     version: number;
     task_text: string;
     start_path: string;

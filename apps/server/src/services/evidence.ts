@@ -9,6 +9,7 @@ import type { AppContext } from "../context";
 import { safeCustomProps, type EvidenceEvent, type EvidencePackage } from "../ux-director/types";
 import { IN_TASK_QUESTION, inTaskAnswers, intendedSteps, stepLabel } from "./prompts";
 import type { EvidenceScope } from "./research-output";
+import { DEADLINE_GRACE_MS } from "./sessions";
 import { orderEvents, promptOf } from "./timeline";
 
 export const MAX_SESSIONS = 25;
@@ -47,7 +48,10 @@ export async function buildEvidence(
   ctx: AppContext,
   args: { studyId: string; studyPublicId: string; version: number; snapshotId: string; snapshotAt: Date; metrics: StudyMetrics },
 ): Promise<BuiltEvidence> {
-  const version = await ctx.db.studyVersion.findUniqueOrThrow({ where: { studyId_version: { studyId: args.studyId, version: args.version } } });
+  const version = await ctx.db.studyVersion.findUniqueOrThrow({
+    where: { studyId_version: { studyId: args.studyId, version: args.version } },
+    include: { study: { select: { project: { select: { platform: true } } } } },
+  });
   const sessions = await ctx.db.studySession.findMany({
     where: { studyId: args.studyId, studyVersionId: version.id, isRepeat: false, status: { in: ["completed", "dropped"] } },
     include: {
@@ -93,6 +97,7 @@ export async function buildEvidence(
           element_key: e.elementKey,
           element_label: e.elementLabel,
           t_ms: Math.max(0, e.clientTimestamp.getTime() - s.startedAt.getTime()),
+          ...(e.clientTimestamp <= s.deadlineAt && e.receivedAt.getTime() > s.deadlineAt.getTime() + DEADLINE_GRACE_MS ? { late_delivery: true as const } : {}),
         };
         const prompt = promptOf(e);
         if (prompt) return { ...base, trigger: prompt.trigger };
@@ -131,6 +136,7 @@ export async function buildEvidence(
     pkg: {
       study: {
         study_id: args.studyPublicId,
+        platform: version.study.project.platform,
         version: args.version,
         task_text: version.task,
         start_path: version.startPath,

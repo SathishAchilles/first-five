@@ -22,6 +22,7 @@ import {
   RECOMMENDATION_SCORER_SYSTEM,
   REDUCE_SYSTEM,
   mapInput,
+  platformClause,
   reduceInput,
   studyPrefix,
 } from "../ux-director/prompts";
@@ -327,7 +328,7 @@ async function mapStep(ctx: AppContext, step: AnalysisStep): Promise<StepResult>
     model: ctx.config.UX_DIRECTOR_MODEL_MAP,
     effort: "medium",
     maxTokens: 8000,
-    system: MAP_SYSTEM,
+    system: MAP_SYSTEM + platformClause(pkg.study.platform),
     prefix: studyPrefix(pkg),
     input: mapInput(session),
     schema: MapOutputSchema,
@@ -368,7 +369,7 @@ async function reduceStep(ctx: AppContext, step: AnalysisStep): Promise<StepResu
     model: ctx.config.UX_DIRECTOR_MODEL_REDUCE,
     effort: "high",
     maxTokens: 32000,
-    system: REDUCE_SYSTEM,
+    system: REDUCE_SYSTEM + platformClause(pkg.study.platform),
     prefix: studyPrefix(pkg),
     input: reduceInput(pkg, individual, correction),
     schema: ReduceOutputSchema,
@@ -487,7 +488,7 @@ async function scoreStep(ctx: AppContext, step: AnalysisStep): Promise<StepResul
       model: ctx.config.UX_DIRECTOR_MODEL_SCORE,
       effort: "medium",
       maxTokens: 4000,
-      system: FINDING_SCORER_SYSTEM,
+      system: FINDING_SCORER_SYSTEM + platformClause(pkg.study.platform),
       input: `Rate this finding.\n<evidence>\n${JSON.stringify({
         claim: { issue: f.issue, intended: f.expectation_gap?.intended, observed: f.expectation_gap?.observed, reported: f.expectation_gap?.reported },
         affected_session_ids: f.affected_session_ids,
@@ -537,7 +538,7 @@ async function scoreStep(ctx: AppContext, step: AnalysisStep): Promise<StepResul
       model: ctx.config.UX_DIRECTOR_MODEL_SCORE,
       effort: "medium",
       maxTokens: 4000,
-      system: RECOMMENDATION_SCORER_SYSTEM,
+      system: RECOMMENDATION_SCORER_SYSTEM + platformClause(pkg.study.platform),
       input: `Rate this recommendation.\n<evidence>\n${JSON.stringify({
         finding: { issue: f.issue, observed: f.expectation_gap?.observed, reported: f.expectation_gap?.reported },
         cited_events: cited.events,

@@ -8,6 +8,7 @@ import { IntegrationBadge } from "../../components/status";
 import { api, errorMessage, fieldErrors } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { formatMinutes } from "../../lib/format";
+import { isUnstableElementKey, pathLabel } from "../../lib/platform";
 
 const MANUAL = "__manual__";
 
@@ -96,6 +97,13 @@ export function TestForm({
   const elements = discovery.data?.elements ?? [];
   const customEvents = discovery.data?.customEvents ?? [];
   const selectedProject = projects.data?.projects.find((p) => p.id === v.projectId);
+  const isApp = selectedProject != null && selectedProject.platform !== "web";
+  const place = pathLabel(selectedProject?.platform ?? "web").toLowerCase();
+  const product = isApp ? "app" : "website";
+  // An auto: key was made up by the SDK for an untagged element and may change between builds.
+  const unstableGoal = v.goalType === "element_clicked" && isUnstableElementKey(v.goalTarget);
+  const [unstableAck, setUnstableAck] = useState(false);
+  useEffect(() => setUnstableAck(false), [v.goalTarget]);
 
   const startKnown = pages.some((p) => p.path === v.startPath);
   const [startManual, setStartManual] = useState(!startKnown && initial.startPath !== "/");
@@ -112,6 +120,10 @@ export function TestForm({
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (unstableGoal && !unstableAck) {
+      setError("Confirm that you want to use an element with no stable identifier as the goal.");
+      return;
+    }
     setSaving(true);
     setError(null);
     setFields({});
@@ -131,7 +143,7 @@ export function TestForm({
 
       <Card className="space-y-5 p-5 sm:p-6">
         {!lockedProject && (
-          <Field label="Website" error={fields.projectId}>
+          <Field label="Website or app" error={fields.projectId}>
             {(p) => (
               <Select {...p} value={v.projectId} onChange={(e) => set("projectId", e.target.value)}>
                 {projects.data?.projects.map((pr) => (
@@ -146,7 +158,7 @@ export function TestForm({
         {selectedProject && selectedProject.integrationStatus !== "connected" && (
           <Alert tone="info" title="You can save this test as a draft">
             <span className="inline-flex flex-wrap items-center gap-2">
-              Launching it needs a connected website. Current status: <IntegrationBadge status={selectedProject.integrationStatus} />
+              Launching it needs a connected {product}. Current status: <IntegrationBadge status={selectedProject.integrationStatus} />
             </span>
           </Alert>
         )}
@@ -161,7 +173,11 @@ export function TestForm({
       <Card className="space-y-5 p-5 sm:p-6">
         <Field
           label="Where should they begin?"
-          hint={showStartManual ? "Enter a page path. Paths you type are unverified until we see them on your website." : "Pages we've seen on your website."}
+          hint={
+            showStartManual
+              ? `Enter a ${place} path. Paths you type are unverified until we see them in your ${product}.`
+              : `${pathLabel(selectedProject?.platform ?? "web")}s we've seen in your ${product}.`
+          }
           error={fields.startPath}
         >
           {(p) =>
@@ -173,7 +189,7 @@ export function TestForm({
                 value={startKnown ? v.startPath : MANUAL}
                 onChange={(e) => (e.target.value === MANUAL ? setStartManual(true) : set("startPath", e.target.value))}
               >
-                {!startKnown && <option value={MANUAL}>Choose a page…</option>}
+                {!startKnown && <option value={MANUAL}>Choose a {place}…</option>}
                 {pages.map((pg) => (
                   <option key={pg.path} value={pg.path}>
                     {pg.path}
@@ -186,7 +202,7 @@ export function TestForm({
         </Field>
         {showStartManual && pages.length > 0 && (
           <button type="button" className="text-sm font-medium text-accent hover:underline" onClick={() => setStartManual(false)}>
-            Choose from discovered pages instead
+            Choose from discovered {place}s instead
           </button>
         )}
 
@@ -212,7 +228,7 @@ export function TestForm({
                   }}
                   className="h-4 w-4 accent-accent"
                 />
-                {GOAL_TYPE_LABELS[g]}
+                {isApp ? GOAL_TYPE_LABELS[g].replace("page", "screen") : GOAL_TYPE_LABELS[g]}
               </label>
             ))}
           </div>
@@ -222,14 +238,14 @@ export function TestForm({
         </fieldset>
 
         <Field
-          label={v.goalType === "page_reached" ? "Destination page" : v.goalType === "element_clicked" ? "Button or link" : "Completion event name"}
+          label={v.goalType === "page_reached" ? `Destination ${place}` : v.goalType === "element_clicked" ? (isApp ? "Button" : "Button or link") : "Completion event name"}
           hint={
             showTargetManual
               ? v.goalType === "custom_event"
-                ? "The event your website sends when the task is done, e.g. signup_completed. Unverified until we receive it."
-                : "Unverified until we see it on your website."
+                ? `The event your ${product} sends when the task is done, e.g. signup_completed. Unverified until we receive it.`
+                : `Unverified until we see it in your ${product}.`
               : targetKnown
-                ? "Seen on your website."
+                ? `Seen in your ${product}.`
                 : undefined
           }
           error={fields.goalTarget}
@@ -266,6 +282,7 @@ export function TestForm({
                   elements.map((el) => (
                     <option key={el.id} value={`${el.pagePath}::${el.elementKey}`}>
                       {el.safeLabel ?? el.elementKey} — {el.pagePath}
+                      {isUnstableElementKey(el.elementKey) ? " (unstable)" : ""}
                     </option>
                   ))}
                 {v.goalType === "custom_event" &&
@@ -279,6 +296,12 @@ export function TestForm({
             )
           }
         </Field>
+        {unstableGoal && (
+          <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-amber-200 bg-warning-soft p-3 text-sm">
+            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-accent" checked={unstableAck} onChange={(e) => setUnstableAck(e.target.checked)} />
+            <span>This element has no stable identifier; the goal may break when the app changes.</span>
+          </label>
+        )}
       </Card>
 
       <Card className="grid gap-5 p-5 sm:grid-cols-2 sm:p-6">
@@ -336,7 +359,7 @@ export function TestForm({
                   <div key={i} className="grid gap-2 sm:grid-cols-[1fr_11rem_1fr_auto]">
                     <Input aria-label={`Milestone ${i + 1} label`} placeholder="Label" value={m.label} onChange={(e) => set("milestones", v.milestones.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
                     <Select aria-label={`Milestone ${i + 1} type`} value={m.type} onChange={(e) => set("milestones", v.milestones.map((x, j) => (j === i ? { ...x, type: e.target.value as GoalType } : x)))}>
-                      <option value="page_reached">Page reached</option>
+                      <option value="page_reached">{pathLabel(selectedProject?.platform ?? "web")} reached</option>
                       <option value="element_clicked">Element clicked</option>
                       <option value="custom_event">Custom event</option>
                     </Select>

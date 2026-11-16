@@ -6,6 +6,7 @@ import { Alert, Card, CardHeader, CopyButton, EmptyState, ErrorState, LinkButton
 import { ReportBadge } from "../../components/status";
 import { api, errorMessage } from "../../lib/api";
 import { formatDateTime, formatDuration, timeAgo } from "../../lib/format";
+import { pathLabel } from "../../lib/platform";
 import { useStudy } from "./TestLayout";
 
 export function TestOverviewPage() {
@@ -45,10 +46,11 @@ function LaunchChecklist() {
   const { study } = useStudy();
   const r = study.readiness;
   const v = study.currentVersion;
+  const product = study.platform === "web" ? "website" : "app";
   const items = [
-    { ok: !r.blockers.some((b) => b.code === "integration_not_connected"), label: "Website connected", to: `/app/websites/${study.projectId}` },
-    { ok: v.startVerified, label: `Start page ${v.startPath} seen on your website`, to: `/app/websites/${study.projectId}/journey` },
-    { ok: v.goalVerified, label: "Success condition seen on your website", to: `/app/websites/${study.projectId}/journey` },
+    { ok: !r.blockers.some((b) => b.code === "integration_not_connected"), label: study.platform === "web" ? "Website connected" : "App connected", to: `/app/websites/${study.projectId}` },
+    { ok: v.startVerified, label: `Start ${pathLabel(study.platform).toLowerCase()} ${v.startPath} seen in your ${product}`, to: `/app/websites/${study.projectId}/journey` },
+    { ok: v.goalVerified, label: `Success condition seen in your ${product}`, to: `/app/websites/${study.projectId}/journey` },
   ];
   return (
     <Card>
@@ -78,6 +80,8 @@ function LaunchChecklist() {
 }
 
 function Dashboard({ d }: { d: DashboardResponse }) {
+  const { study } = useStudy();
+  const place = pathLabel(study.platform);
   const m = d.metrics;
   const noParticipants = m.attempts === 0 && m.invalid === 0;
   return (
@@ -123,11 +127,11 @@ function Dashboard({ d }: { d: DashboardResponse }) {
           Where did they struggle?
         </h2>
         {!d.behavior.available ? (
-          <Card className="p-6 text-sm text-ink-muted">Paths and steps will appear here once participants' activity arrives from your website.</Card>
+          <Card className="p-6 text-sm text-ink-muted">Paths and steps will appear here once participants' activity arrives from your {study.platform === "web" ? "website" : "app"}.</Card>
         ) : (
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>
-              <CardHeader title="Pages participants visited" description="Number of attempts that viewed each page." />
+              <CardHeader title={`${place}s participants visited`} description={`Number of attempts that viewed each ${place.toLowerCase()}.`} />
               <ul className="space-y-3 p-5 sm:p-6">
                 {d.behavior.topPages.map((p) => (
                   <li key={p.path}>
@@ -219,6 +223,8 @@ function Dashboard({ d }: { d: DashboardResponse }) {
 
 /** PostHog-sourced journey details. Counts above stay authoritative from First Five's own records. */
 function ObservedPaths({ details: a, hasFunnel }: { details: AnalyticsDetails; hasFunnel: boolean }) {
+  const { study } = useStudy();
+  const place = pathLabel(study.platform).toLowerCase();
   const q = a.dataQuality;
   const arriving = Math.max(q.missingInPosthog, q.outbox.pending + q.outbox.failed);
   const hasData = a.paths.length > 0 || a.elements.length > 0;
@@ -251,7 +257,7 @@ function ObservedPaths({ details: a, hasFunnel }: { details: AnalyticsDetails; h
             <Card>
               <CardHeader
                 title={hasFunnel ? "Alternative paths" : "Paths participants took"}
-                description="Page sequences actually observed, most common first."
+                description={`${pathLabel(study.platform)} sequences actually observed, most common first.`}
               />
               <ul className="space-y-3 p-5 sm:p-6">
                 {a.paths.map((p, i) => (
@@ -299,7 +305,7 @@ function ObservedPaths({ details: a, hasFunnel }: { details: AnalyticsDetails; h
       )}
       <p className="text-xs text-ink-muted">
         {a.errors.observed
-          ? `Client errors: ${a.errors.byPath.map((e) => `${e.path ?? "unknown page"} (${e.count} in ${e.sessions} attempt${e.sessions === 1 ? "" : "s"})`).join(", ")}.`
+          ? `Client errors: ${a.errors.byPath.map((e) => `${e.path ?? `unknown ${place}`} (${e.count} in ${e.sessions} attempt${e.sessions === 1 ? "" : "s"})`).join(", ")}.`
           : "No error events received. Error tracking may not be instrumented on this site, so this doesn't mean there were no errors."}
       </p>
     </div>

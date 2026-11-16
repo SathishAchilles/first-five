@@ -7,6 +7,7 @@ import { FeedbackBadge, SessionBadge } from "../../components/status";
 import { Alert, Card, CardHeader, ErrorState, Pill, Spinner } from "../../components/ui";
 import { api, errorMessage } from "../../lib/api";
 import { formatDateTime, formatDuration } from "../../lib/format";
+import { pathLabel } from "../../lib/platform";
 import { describeEvent } from "./TestParticipants";
 
 /** `apiPath` and `backTo` let the admin client review show the same view through the admin API. */
@@ -39,7 +40,7 @@ export function SessionDetailPage({ apiPath, backTo }: { apiPath?: string; backT
       <Card className="grid gap-5 p-5 sm:grid-cols-4 sm:p-6">
         <Metric label={s.status === "completed" ? "Time to complete" : "Time spent"} value={formatDuration(s.timeToGoalMs ?? s.durationMs)} />
         <Metric label="Clicks" value={String(s.clickCount)} sub={s.repeatedInteractions ? `${s.repeatedInteractions} repeated` : undefined} />
-        <Metric label="Pages visited" value={String(s.pagesVisited)} sub={s.backtracks ? `Went back ${s.backtracks}×` : undefined} />
+        <Metric label={`${pathLabel(s.platform)}s visited`} value={String(s.pagesVisited)} sub={s.backtracks ? `Went back ${s.backtracks}×` : undefined} />
         <Metric label="How it ended" value={s.finalReason ? FINAL_REASON_LABELS[s.finalReason] ?? s.finalReason : "In progress"} small />
       </Card>
 
@@ -47,7 +48,7 @@ export function SessionDetailPage({ apiPath, backTo }: { apiPath?: string; backT
         <Card>
           <CardHeader title="Timeline" description={`Started ${formatDateTime(s.startedAt)} · Deadline ${formatDateTime(s.deadlineAt)}`} />
           {timeline.length === 0 ? (
-            <p className="p-6 text-sm text-ink-muted">We didn't receive any activity from the website for this attempt.</p>
+            <p className="p-6 text-sm text-ink-muted">We didn't receive any activity from the {s.platform === "web" ? "website" : "app"} for this attempt.</p>
           ) : (
             <ol className="relative space-y-0 p-5 sm:p-6">
               {timeline.map((e, i) => (
@@ -154,6 +155,8 @@ export function SessionDetailPage({ apiPath, backTo }: { apiPath?: string; backT
 const QUALITY_LABELS: Record<string, string> = {
   no_sdk_handshake: "The website never confirmed this attempt started, so it's excluded from results.",
   late_goal_event: "A goal event arrived after the time limit and wasn't counted.",
+  late_delivery:
+    "Some events, including possibly the goal, reached First Five after the time limit (device offline). This attempt isn't counted as completed.",
   consent_withdrawn: "The participant withdrew consent; their activity was deleted.",
 };
 

@@ -240,6 +240,7 @@ async function buildReportDetail(ctx: AppContext, reportId: string): Promise<Rep
   const findings = await Promise.all(report.findings.map((f) => toFindingDto(ctx, f, report.study.project.websiteUrl, version.task)));
   return {
     ...toSummary(report, report.study.name, report.findings.length),
+    platform: report.study.project.platform,
     summary: report.summary,
     studyVersion: report.studyVersion,
     task: version.task,

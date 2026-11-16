@@ -160,6 +160,7 @@ export interface StudySummary {
   projectId: string;
   projectName: string;
   websiteUrl: string;
+  platform: ProjectPlatform;
   participantLimit: number;
   participantCount: number;
   createdAt: string;
@@ -327,6 +328,7 @@ export interface FeedbackAnswerDto {
 
 export interface SessionDetail extends SessionListItem {
   studyId: string;
+  platform: ProjectPlatform;
   deadlineAt: string;
   goalVerifiedAt: string | null;
   timeline: TimelineEvent[];
@@ -369,6 +371,7 @@ export interface ReportSummary {
 }
 
 export interface ReportDetail extends ReportSummary {
+  platform: ProjectPlatform;
   summary: string | null;
   studyVersion: number;
   task: string;

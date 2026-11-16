@@ -7,6 +7,7 @@ import { Alert, Card, EmptyState, ErrorState, LinkButton, PageHeader, Spinner } 
 import { api, errorMessage } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { hostOf, timeAgo } from "../../lib/format";
+import { PLATFORM_LABELS } from "../../lib/platform";
 
 function nextAction(p: ProjectSummary): { label: string; to: string } {
   switch (p.integrationStatus) {
@@ -94,7 +95,7 @@ export function WebsitesPage() {
                   <Link to={`/app/websites/${p.id}`} className="block truncate text-lg font-semibold hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
                     {p.name}
                   </Link>
-                  <div className="mt-0.5 truncate text-sm text-ink-muted">{hostOf(p.websiteUrl)}</div>
+                  <div className="mt-0.5 truncate text-sm text-ink-muted">{p.platform === "web" ? hostOf(p.websiteUrl) : PLATFORM_LABELS[p.platform]}</div>
                 </div>
                 <IntegrationBadge status={p.integrationStatus} />
               </div>

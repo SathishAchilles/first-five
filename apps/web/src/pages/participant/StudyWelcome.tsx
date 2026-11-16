@@ -1,10 +1,10 @@
 import type { AttemptState, PublicStudyInfo } from "@firstfive/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Clock, ExternalLink, Flag, HelpCircle, ShieldCheck } from "lucide-react";
+import { CheckCircle2, Clock, Download, ExternalLink, Flag, HelpCircle, ShieldCheck, Smartphone } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ParticipantLayout } from "../../components/layouts";
-import { Alert, Button, Card, ErrorState, Spinner, buttonClass } from "../../components/ui";
+import { Alert, Button, Card, CopyButton, ErrorState, Spinner, buttonClass } from "../../components/ui";
 import { api, errorMessage, post } from "../../lib/api";
 import { formatMinutes } from "../../lib/format";
 
@@ -21,8 +21,11 @@ export function StudyWelcomePage() {
     if (q.data?.existingAttempt) setAttempt(q.data.existingAttempt);
   }, [q.data]);
 
+  const isApp = q.data != null && q.data.platform !== "web";
   const start = useMutation({
     mutationFn: async () => {
+      // Apps are opened from the attempt panel (link or pairing code), never in a new tab.
+      if (isApp) return post<AttemptState>(`/api/public/studies/${studyId}/attempts`, { consent: true });
       // Open the tab synchronously so browsers don't block it, then point it at the website.
       const tab = window.open("about:blank", "_blank");
       try {
@@ -112,7 +115,7 @@ export function StudyWelcomePage() {
         <p className="mt-2 text-2xl font-semibold leading-snug tracking-tight">{s.task}</p>
         <p className="mt-4 flex items-start gap-2 text-[15px] leading-relaxed text-ink-muted">
           <Clock className="mt-1 h-4 w-4 shrink-0" aria-hidden />
-          You have up to {formatMinutes(s.timeLimitSeconds)}. Use the website as you normally would. If you get stuck, that's useful feedback too.
+          You have up to {formatMinutes(s.timeLimitSeconds)}. Use the {isApp ? "app" : "website"} as you normally would. If you get stuck, that's useful feedback too.
         </p>
 
         <div className="mt-6 rounded-lg border border-line bg-canvas p-4 text-sm leading-relaxed">
@@ -120,7 +123,9 @@ export function StudyWelcomePage() {
             <ShieldCheck className="h-4 w-4 text-accent" aria-hidden /> What we'll record
           </div>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-soft">
-            <li>The pages you visit and the buttons and links you click on {s.websiteName}, only while you're doing this task.</li>
+            <li>
+              The {isApp ? "screens you visit and the buttons you tap" : "pages you visit and the buttons and links you click"} on {s.websiteName}, only while you're doing this task.
+            </li>
             <li>We never record what you type into fields, passwords or payment details.</li>
             <li>During the task, a short question may appear asking what you were expecting. Answering is optional.</li>
             <li>Voice notes are optional: we only record your voice if you start a note yourself, and never your screen.</li>
@@ -143,7 +148,11 @@ export function StudyWelcomePage() {
         <Button size="lg" className="mt-6 w-full sm:w-auto" disabled={!consent} loading={start.isPending} onClick={() => start.mutate()}>
           Start test
         </Button>
-        <p className="mt-3 text-sm text-ink-muted">The website opens in a new tab. Keep this tab open — you'll come back here when you're done.</p>
+        <p className="mt-3 text-sm text-ink-muted">
+          {isApp
+            ? "Next, we'll show you how to open the app on this phone. Keep this page open — you'll come back here when you're done."
+            : "The website opens in a new tab. Keep this tab open — you'll come back here when you're done."}
+        </p>
       </Card>
     </ParticipantLayout>
   );
@@ -232,7 +241,8 @@ function AttemptPanel({
         <div className="text-xs font-semibold uppercase tracking-wide text-accent">Your task</div>
         <p className="mt-1 text-[15px] font-medium">{info.task}</p>
       </div>
-      {(popupBlocked || attempt.launchUrl) && (
+      {info.platform !== "web" && <AppHandoff info={info} attempt={attempt} />}
+      {info.platform === "web" && (popupBlocked || attempt.launchUrl) && (
         <Alert tone="info" className="mt-4" title={popupBlocked ? "Your browser blocked the new tab" : undefined}>
           <a href={attempt.launchUrl ?? "#"} target="_blank" rel="noopener" className="inline-flex items-center gap-1 font-medium underline">
             Open {info.websiteName} <ExternalLink className="h-3.5 w-3.5" aria-hidden />
@@ -244,7 +254,11 @@ function AttemptPanel({
           The website is already open in another tab. Switch back to it to continue the task.
         </Alert>
       )}
-      <p className="mt-5 text-[15px] leading-relaxed text-ink-muted">When you've finished — or if you get stuck — come back to this tab and let us know.</p>
+      <p className="mt-5 text-[15px] leading-relaxed text-ink-muted">
+        {info.platform === "web"
+          ? "When you've finished — or if you get stuck — come back to this tab and let us know."
+          : "When you've finished — or if you get stuck — tap Finish or I'm stuck in the app, or come back here and let us know."}
+      </p>
       {error && (
         <Alert tone="danger" className="mt-4">
           {error}
@@ -259,7 +273,7 @@ function AttemptPanel({
         </Button>
         {!attempt.launchUrl && (
           <Button variant="ghost" icon={ExternalLink} loading={resuming} onClick={onResume}>
-            Reopen the website
+            {info.platform === "web" ? "Reopen the website" : "Get a new link and code"}
           </Button>
         )}
       </div>
@@ -278,5 +292,43 @@ function AttemptPanel({
         </Link>
       </p>
     </Card>
+  );
+}
+
+/** App studies: open the app by link, or by typing the pairing code into the app; plus the builder's install help. */
+function AppHandoff({ info, attempt }: { info: PublicStudyInfo; attempt: AttemptState }) {
+  return (
+    <div className="mt-4 space-y-4 rounded-lg border border-line bg-canvas p-4">
+      {attempt.launchUrl ? (
+        <a href={attempt.launchUrl} className={buttonClass("primary", "lg", "w-full sm:w-auto")}>
+          <Smartphone className="h-4 w-4" aria-hidden /> Open the app
+        </a>
+      ) : (
+        <p className="text-[15px]">Continue the task in {info.websiteName}. If the app hasn't opened yet, choose “Get a new link and code” below.</p>
+      )}
+      {attempt.pairingCode && (
+        <div>
+          <div className="text-sm text-ink-muted">If the app doesn't open, open {info.websiteName} yourself and enter this code:</div>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <code className="rounded bg-surface px-3 py-2 font-mono text-3xl font-semibold tracking-[0.25em]" aria-label={`Pairing code ${attempt.pairingCode.split("").join(" ")}`}>
+              {attempt.pairingCode}
+            </code>
+            <CopyButton text={attempt.pairingCode} label="Copy code" />
+          </div>
+        </div>
+      )}
+      {(attempt.installInstructions || attempt.installUrl) && (
+        <div className="border-t border-line pt-4 text-sm">
+          <div className="font-medium">Don't have the app yet?</div>
+          {attempt.installInstructions && <p className="mt-1 whitespace-pre-line text-ink-soft">{attempt.installInstructions}</p>}
+          {attempt.installUrl && (
+            <a href={attempt.installUrl} target="_blank" rel="noreferrer noopener" className="mt-2 inline-flex items-center gap-1 font-medium text-accent underline">
+              <Download className="h-3.5 w-3.5" aria-hidden /> Install the app
+            </a>
+          )}
+        </div>
+      )}
+      <p className="text-sm font-medium">Keep this page open until the app shows your task.</p>
+    </div>
   );
 }

@@ -1,7 +1,7 @@
 import { INTEGRATION_STATUS_HELP, type ConnectionCheck, type DiscoveryResponse, type ProjectDetail, type SetupLaunchResponse, type StudySummary } from "@firstfive/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, FileSearch, MousePointerClick, Plus, RefreshCw, Trash2 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { AlertTriangle, ExternalLink, FileSearch, MousePointerClick, Plus, RefreshCw, Smartphone, Trash2 } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, Route, Routes, useNavigate, useParams } from "react-router-dom";
 import { IntegrationBadge, StudyBadge } from "../../components/status";
 import {
@@ -23,6 +23,7 @@ import {
 } from "../../components/ui";
 import { api, del, errorMessage, fieldErrors, post } from "../../lib/api";
 import { formatDateTime, hostOf, timeAgo } from "../../lib/format";
+import { PLATFORM_LABELS, isUnstableElementKey, pathLabel } from "../../lib/platform";
 
 export function WebsiteDetailPage() {
   const { id } = useParams();
@@ -33,13 +34,19 @@ export function WebsiteDetailPage() {
   return (
     <>
       <PageHeader
-        eyebrow={<Link to="/app/websites" className="hover:text-ink">← Websites</Link>}
+        eyebrow={<Link to="/app/websites" className="hover:text-ink">← Websites & apps</Link>}
         title={p.name}
         description={
           <span className="inline-flex flex-wrap items-center gap-2">
-            <a href={p.websiteUrl} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 hover:text-ink">
-              {hostOf(p.websiteUrl)} <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-            </a>
+            {p.app ? (
+              <span className="inline-flex items-center gap-1">
+                <Smartphone className="h-3.5 w-3.5" aria-hidden /> {PLATFORM_LABELS[p.platform]} · <code className="font-mono text-[13px]">{p.app.appId}</code>
+              </span>
+            ) : (
+              <a href={p.websiteUrl} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 hover:text-ink">
+                {hostOf(p.websiteUrl)} <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+              </a>
+            )}
             <IntegrationBadge status={p.integrationStatus} />
           </span>
         }
@@ -89,35 +96,39 @@ function InstallTab({ project: p }: { project: ProjectDetail }) {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
-      <div className="space-y-6">
-        <Card>
-          <CardHeader title="Add First Five to your website" description="Copy this code into your website's shared layout, then publish the update." />
-          <div className="space-y-4 p-5 sm:p-6">
-            {p.snippet.isPreview && (
-              <Alert tone="warning" title="Setup preview">
-                The First Five script address hasn't been configured on this server yet, so this snippet shows a placeholder address. Your project ID is
-                real and won't change.
-              </Alert>
-            )}
-            <CodeBlock code={p.snippet.html} label="Installation snippet" />
-            <div className="flex flex-wrap gap-2">
-              <CopyButton text={p.snippet.html} label="Copy code" copiedLabel="Code copied" variant="primary" size="md" onCopied={markCopied} />
+      {p.app ? (
+        <AppInstall project={p} />
+      ) : (
+        <div className="space-y-6">
+          <Card>
+            <CardHeader title="Add First Five to your website" description="Copy this code into your website's shared layout, then publish the update." />
+            <div className="space-y-4 p-5 sm:p-6">
+              {p.snippet.isPreview && (
+                <Alert tone="warning" title="Setup preview">
+                  The First Five script address hasn't been configured on this server yet, so this snippet shows a placeholder address. Your project ID is
+                  real and won't change.
+                </Alert>
+              )}
+              <CodeBlock code={p.snippet.html} label="Installation snippet" />
+              <div className="flex flex-wrap gap-2">
+                <CopyButton text={p.snippet.html} label="Copy code" copiedLabel="Code copied" variant="primary" size="md" onCopied={markCopied} />
+              </div>
+              <ol className="list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-ink-soft">
+                <li>Paste the code into the layout that every page of your website shares (for example, inside the &lt;head&gt;).</li>
+                <li>Publish or deploy the change.</li>
+                <li>Come back here and choose “Check connection”.</li>
+              </ol>
             </div>
-            <ol className="list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-ink-soft">
-              <li>Paste the code into the layout that every page of your website shares (for example, inside the &lt;head&gt;).</li>
-              <li>Publish or deploy the change.</li>
-              <li>Come back here and choose “Check connection”.</li>
-            </ol>
-          </div>
-        </Card>
-        <Card>
-          <CardHeader title="Using an AI coding assistant?" description="Paste this prompt into Claude Code, Lovable, Cursor or similar." />
-          <div className="space-y-3 p-5 sm:p-6">
-            <div className="rounded-lg border border-line bg-canvas p-4 text-sm leading-relaxed text-ink-soft whitespace-pre-line">{p.snippet.assistantPrompt}</div>
-            <CopyButton text={p.snippet.assistantPrompt} label="Copy prompt" onCopied={markCopied} />
-          </div>
-        </Card>
-      </div>
+          </Card>
+          <Card>
+            <CardHeader title="Using an AI coding assistant?" description="Paste this prompt into Claude Code, Lovable, Cursor or similar." />
+            <div className="space-y-3 p-5 sm:p-6">
+              <div className="rounded-lg border border-line bg-canvas p-4 text-sm leading-relaxed text-ink-soft whitespace-pre-line">{p.snippet.assistantPrompt}</div>
+              <CopyButton text={p.snippet.assistantPrompt} label="Copy prompt" onCopied={markCopied} />
+            </div>
+          </Card>
+        </div>
+      )}
       <div className="space-y-6">
         <Card className="p-5">
           <h2 className="text-sm font-semibold">Connection status</h2>
@@ -132,7 +143,7 @@ function InstallTab({ project: p }: { project: ProjectDetail }) {
           )}
           <dl className="mt-4 space-y-2 text-sm">
             <div className="flex justify-between gap-2">
-              <dt className="text-ink-muted">Script loaded</dt>
+              <dt className="text-ink-muted">{p.app ? "SDK loaded" : "Script loaded"}</dt>
               <dd>{timeAgo(check?.lastConfigPingAt ?? p.lastConfigPingAt)}</dd>
             </div>
             <div className="flex justify-between gap-2">
@@ -153,7 +164,7 @@ function InstallTab({ project: p }: { project: ProjectDetail }) {
         </Card>
         <Card className="p-5 text-sm">
           <h2 className="font-semibold">Project ID</h2>
-          <p className="mt-1 text-ink-muted">Public identifier for this website. It isn't a password.</p>
+          <p className="mt-1 text-ink-muted">Public identifier for this {p.app ? "app" : "website"}. It isn't a password.</p>
           <code className="mt-2 block break-all rounded bg-canvas px-2 py-1 font-mono text-[13px]">{p.publicId}</code>
         </Card>
       </div>
@@ -172,10 +183,12 @@ function JourneyTab({ project: p }: { project: ProjectDetail }) {
     mutationFn: () => post<SetupLaunchResponse>(`/api/projects/${p.id}/setup-sessions`),
     onSuccess: (r) => {
       setLaunch(r);
-      window.open(r.launchUrl, "_blank", "noopener,noreferrer");
+      // Apps open from a phone: show a QR code and pairing code instead of a new tab.
+      if (!p.app) window.open(r.launchUrl, "_blank", "noopener,noreferrer");
       q.refetch();
     },
   });
+  const label = pathLabel(p.platform);
 
   if (q.isLoading) return <Spinner />;
   if (q.error) return <ErrorState message={errorMessage(q.error)} onRetry={() => q.refetch()} />;
@@ -190,15 +203,16 @@ function JourneyTab({ project: p }: { project: ProjectDetail }) {
       <Card>
         <CardHeader
           title="Show us the journey you want to test"
-          description="Open your website and walk through the part you want to test. We'll use the activity we receive to help you choose a starting point and goal."
+          description={`Open your ${p.app ? "app" : "website"} and walk through the part you want to test. We'll use the activity we receive to help you choose a starting point and goal.`}
         />
         <div className="flex flex-wrap items-center gap-3 p-5 sm:p-6">
-          <Button icon={ExternalLink} loading={start.isPending} onClick={() => start.mutate()}>
-            Open my website
+          <Button icon={p.app ? Smartphone : ExternalLink} loading={start.isPending} onClick={() => start.mutate()}>
+            {p.app ? "Start setup" : "Open my website"}
           </Button>
           {d.activeSetupSession && <Pill tone="info" dot>Walkthrough open · {d.activeSetupSession.eventCount} activities received</Pill>}
           {start.error && <p className="w-full text-sm text-danger">{errorMessage(start.error)}</p>}
-          {launch && (
+          {launch && p.app && <SetupQr launch={launch} />}
+          {launch && !p.app && (
             <p className="w-full text-sm text-ink-muted">
               If a new tab didn't open,{" "}
               <a href={launch.launchUrl} target="_blank" rel="noreferrer noopener" className="font-medium text-accent underline">
@@ -212,11 +226,11 @@ function JourneyTab({ project: p }: { project: ProjectDetail }) {
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Card className="p-5">
-          <div className="text-sm text-ink-muted">Pages discovered</div>
+          <div className="text-sm text-ink-muted">{label}s discovered</div>
           <div className="mt-1 text-3xl font-semibold tabular-nums">{d.pages.length}</div>
         </Card>
         <Card className="p-5">
-          <div className="text-sm text-ink-muted">Buttons and links discovered</div>
+          <div className="text-sm text-ink-muted">{p.app ? "Tappable elements discovered" : "Buttons and links discovered"}</div>
           <div className="mt-1 text-3xl font-semibold tabular-nums">{d.elements.length}</div>
         </Card>
         <Card className="p-5">
@@ -232,13 +246,22 @@ function JourneyTab({ project: p }: { project: ProjectDetail }) {
         <Card>
           <EmptyState
             icon={FileSearch}
-            title="We haven't discovered any pages yet."
-            description="Once First Five is connected, open your website and walk through the journey you want to test."
+            title={`We haven't discovered any ${label.toLowerCase()}s yet.`}
+            description={
+              p.app
+                ? "Once the SDK is installed, start setup and walk through the journey in your app. Screens appear as your app reports them (call FirstFive.screen on iOS)."
+                : "Once First Five is connected, open your website and walk through the journey you want to test."
+            }
           />
         </Card>
       ) : (
         <Card>
-          <CardHeader title="What we've seen" description="Only pages and elements actually observed during your walkthrough appear here." />
+          <CardHeader title="What we've seen" description={`Only ${label.toLowerCase()}s and elements actually observed during your walkthrough appear here.`} />
+          {d.elements.some((e) => isUnstableElementKey(e.elementKey)) && (
+            <Alert tone="warning" className="mx-5 mt-4 sm:mx-6">
+              Some elements have no identifier, so we made one up. Those keys can change when your app changes. Give them an identifier (see Connect) before using them as goals.
+            </Alert>
+          )}
           <ul className="divide-y divide-line">
             {d.pages.map((page) => (
               <li key={page.path} className="px-5 py-4 sm:px-6">
@@ -253,11 +276,16 @@ function JourneyTab({ project: p }: { project: ProjectDetail }) {
                         {e.wasClicked && <MousePointerClick className="h-3 w-3 text-accent" aria-label="Clicked during walkthrough" />}
                         <span className="font-medium">{e.safeLabel ?? e.elementKey}</span>
                         <span className="text-ink-muted">· {e.elementType}</span>
+                        {isUnstableElementKey(e.elementKey) && (
+                          <Pill tone="warning" className="ml-1">
+                            <AlertTriangle className="h-3 w-3" aria-hidden /> Unstable · add an identifier
+                          </Pill>
+                        )}
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="mt-2 text-xs text-ink-muted">No interactive elements reported on this page.</p>
+                  <p className="mt-2 text-xs text-ink-muted">No interactive elements reported on this {label.toLowerCase()}.</p>
                 )}
               </li>
             ))}
@@ -345,32 +373,54 @@ function WebsiteSettingsTab({ project: p }: { project: ProjectDetail }) {
   };
   return (
     <div className="space-y-6">
-      <Card>
-        <CardHeader title="Allowed website addresses" description="First Five only accepts activity from these addresses. Add others if your product runs on more than one domain." />
-        <ul className="divide-y divide-line">
-          {p.origins.map((o) => (
-            <li key={o.origin} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm sm:px-6">
-              <code className="font-mono">{o.origin}</code>
-              <span className="flex items-center gap-3">
-                {o.verifiedAt ? <Pill tone="success">Activity received</Pill> : <Pill>No activity yet</Pill>}
-                {o.origin !== p.canonicalOrigin && (
-                  <Button size="sm" variant="ghost" icon={Trash2} aria-label={`Remove ${o.origin}`} onClick={() => remove.mutate(o.origin)} />
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
-        <form onSubmit={submit} className="flex flex-wrap items-end gap-3 border-t border-line p-5 sm:px-6">
-          <div className="min-w-[16rem] flex-1">
-            <Field label="Add an address" error={err ?? undefined}>
-              {(f) => <Input {...f} placeholder="https://app.example.com" value={origin} onChange={(e) => setOrigin(e.target.value)} />}
-            </Field>
-          </div>
-          <Button type="submit" variant="secondary" loading={add.isPending} disabled={!origin.trim()}>
-            Add
-          </Button>
-        </form>
-      </Card>
+      {p.app ? (
+        <Card>
+          <CardHeader title="App" description="First Five accepts activity only from this app. To change these settings, create a new project." />
+          <dl className="divide-y divide-line text-sm">
+            {[
+              [p.platform === "ios" ? "Bundle ID" : "Application ID", p.app.appId],
+              ["Launch link", p.app.launchLinkBase],
+              ["Custom scheme", p.app.customScheme],
+              ["Install link", p.app.installUrl],
+              ["Install instructions", p.app.installInstructions],
+            ]
+              .filter(([, v]) => v)
+              .map(([k, v]) => (
+                <div key={k} className="flex flex-wrap justify-between gap-2 px-5 py-3 sm:px-6">
+                  <dt className="text-ink-muted">{k}</dt>
+                  <dd className="break-all font-mono text-[13px]">{v}</dd>
+                </div>
+              ))}
+          </dl>
+        </Card>
+      ) : (
+        <Card>
+          <CardHeader title="Allowed website addresses" description="First Five only accepts activity from these addresses. Add others if your product runs on more than one domain." />
+          <ul className="divide-y divide-line">
+            {p.origins.map((o) => (
+              <li key={o.origin} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-sm sm:px-6">
+                <code className="font-mono">{o.origin}</code>
+                <span className="flex items-center gap-3">
+                  {o.verifiedAt ? <Pill tone="success">Activity received</Pill> : <Pill>No activity yet</Pill>}
+                  {o.origin !== p.canonicalOrigin && (
+                    <Button size="sm" variant="ghost" icon={Trash2} aria-label={`Remove ${o.origin}`} onClick={() => remove.mutate(o.origin)} />
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <form onSubmit={submit} className="flex flex-wrap items-end gap-3 border-t border-line p-5 sm:px-6">
+            <div className="min-w-[16rem] flex-1">
+              <Field label="Add an address" error={err ?? undefined}>
+                {(f) => <Input {...f} placeholder="https://app.example.com" value={origin} onChange={(e) => setOrigin(e.target.value)} />}
+              </Field>
+            </div>
+            <Button type="submit" variant="secondary" loading={add.isPending} disabled={!origin.trim()}>
+              Add
+            </Button>
+          </form>
+        </Card>
+      )}
       <Card className="p-5 sm:p-6">
         <h2 className="font-semibold">Delete this website</h2>
         <p className="mt-1 text-sm text-ink-muted">Deletes the website, its tests, participant results and reports. This can't be undone.</p>
@@ -387,6 +437,120 @@ function WebsiteSettingsTab({ project: p }: { project: ProjectDetail }) {
         </Button>
         {destroy.error && <p className="mt-2 text-sm text-danger">{errorMessage(destroy.error)}</p>}
       </Card>
+    </div>
+  );
+}
+
+// Package addresses for the native and cross-platform SDKs (developed in their own repositories).
+const SDK_PACKAGES = {
+  ios: { title: "Swift Package Manager", step: "In Xcode, choose File → Add Package Dependencies and enter:", code: "https://github.com/firstfive/firstfive-ios" },
+  android: { title: "Gradle", step: "Add the dependency to your app module's build.gradle.kts:", code: 'implementation("com.firstfive:firstfive-android:1.0.0")' },
+  reactNative: { title: "React Native", step: "Install the package, then rebuild your development build (Expo Go isn't supported):", code: "npm i @firstfive/react-native" },
+  flutter: { title: "Flutter", step: "Add the package:", code: "flutter pub add firstfive_flutter" },
+} as const;
+
+/** Where each framework takes the identifier First Five uses as an element key (design D4). */
+const TAGGING_GUIDE: [string, string][] = [
+  ["iOS (UIKit and SwiftUI)", "accessibilityIdentifier"],
+  ["Android views", "android:tag starting with ff:, or the view's resource ID"],
+  ["Jetpack Compose", "Modifier.testTag"],
+  ["React Native", "testID"],
+  ["Flutter", "ValueKey<String> or Semantics(identifier:)"],
+];
+
+function AppInstall({ project: p }: { project: ProjectDetail }) {
+  const packages = [p.platform === "ios" ? SDK_PACKAGES.ios : SDK_PACKAGES.android, SDK_PACKAGES.reactNative, SDK_PACKAGES.flutter];
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader title={`Add First Five to your ${PLATFORM_LABELS[p.platform]}`} description="Install the SDK for the framework your app uses, then configure it with this project ID and API address." />
+        <div className="space-y-5 p-5 sm:p-6">
+          <Alert tone="warning" title="Setup preview">
+            The First Five mobile SDKs are in pilot. Your project ID and API address are real and won't change.
+          </Alert>
+          <dl className="grid gap-3 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="text-ink-muted">Project ID</dt>
+              <dd className="mt-1 flex items-center gap-2">
+                <code className="break-all rounded bg-canvas px-2 py-1 font-mono text-[13px]">{p.publicId}</code>
+                <CopyButton text={p.publicId} />
+              </dd>
+            </div>
+            <div>
+              <dt className="text-ink-muted">API address</dt>
+              <dd className="mt-1 flex items-center gap-2">
+                <code className="break-all rounded bg-canvas px-2 py-1 font-mono text-[13px]">{p.snippet.apiBaseUrl}</code>
+                <CopyButton text={p.snippet.apiBaseUrl} />
+              </dd>
+            </div>
+          </dl>
+          {packages.map((pkg) => (
+            <div key={pkg.title}>
+              <h3 className="text-sm font-semibold">{pkg.title}</h3>
+              <p className="mt-1 text-sm text-ink-soft">{pkg.step}</p>
+              <div className="mt-2">
+                <CodeBlock code={pkg.code} label={pkg.title} />
+              </div>
+            </div>
+          ))}
+          <p className="text-sm leading-relaxed text-ink-soft">
+            Set up your app's {p.platform === "ios" ? "universal link" : "App Link"}
+            {p.app?.launchLinkBase ? (
+              <>
+                {" "}for <code className="font-mono text-[13px]">{p.app.launchLinkBase}</code>
+              </>
+            ) : null}{" "}
+            so test links open the app. The SDK never records text fields, passwords, screenshots or device identifiers.
+          </p>
+        </div>
+      </Card>
+      <Card>
+        <CardHeader title="Give the buttons you care about an identifier" description="First Five names each tapped element by the identifier your developers already use for UI tests. Untagged elements get a made-up key that can change between builds." />
+        <ul className="divide-y divide-line text-sm">
+          {TAGGING_GUIDE.map(([framework, source]) => (
+            <li key={framework} className="flex flex-wrap justify-between gap-2 px-5 py-3 sm:px-6">
+              <span className="font-medium">{framework}</span>
+              <code className="font-mono text-[13px] text-ink-soft">{source}</code>
+            </li>
+          ))}
+        </ul>
+        <p className="border-t border-line px-5 py-3 text-sm text-ink-muted sm:px-6">
+          Screens are reported as routes such as /checkout/payment. On iOS, call FirstFive.screen("/checkout/payment") when each screen appears.
+        </p>
+      </Card>
+    </div>
+  );
+}
+
+/** QR code of the one-time setup link, for the phone running the app, plus the pairing code fallback. */
+function SetupQr({ launch }: { launch: SetupLaunchResponse }) {
+  const [qr, setQr] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    import("qrcode")
+      .then((QR) => QR.toDataURL(launch.launchUrl, { margin: 1, width: 220, color: { dark: "#142B31", light: "#FFFFFF" } }))
+      .then((url) => !cancelled && setQr(url))
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [launch.launchUrl]);
+  return (
+    <div className="flex w-full flex-wrap items-start gap-6 rounded-lg border border-line bg-canvas p-4">
+      <div className="h-[220px] w-[220px] shrink-0 rounded bg-surface">{qr && <img src={qr} width={220} height={220} alt="QR code that opens setup in your app" />}</div>
+      <div className="min-w-[14rem] flex-1 space-y-3 text-sm">
+        <p className="leading-relaxed text-ink-soft">Scan this with the phone that has your app installed. It opens the app in setup mode.</p>
+        {launch.pairingCode && (
+          <div>
+            <div className="text-ink-muted">If the link opens a browser instead, open the app and enter this code:</div>
+            <div className="mt-2 flex items-center gap-3">
+              <code className="rounded bg-surface px-3 py-2 font-mono text-2xl font-semibold tracking-[0.2em]">{launch.pairingCode}</code>
+              <CopyButton text={launch.pairingCode} />
+            </div>
+          </div>
+        )}
+        <p className="text-xs text-ink-muted">The link and code work once and expire in 10 minutes.</p>
+      </div>
     </div>
   );
 }

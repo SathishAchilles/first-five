@@ -153,7 +153,7 @@ export function MarketingLayout({ children }: { children?: ReactNode }) {
 // ───────────────────────────── App shell ─────────────────────────────
 
 const NAV = [
-  { to: "/app/websites", label: "Websites", icon: Globe },
+  { to: "/app/websites", label: "Websites & apps", icon: Globe },
   { to: "/app/tests", label: "Tests", icon: FlaskConical },
   { to: "/app/reports", label: "Reports", icon: NotebookText },
   { to: "/app/settings", label: "Settings", icon: Settings },

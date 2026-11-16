@@ -8,6 +8,7 @@ import { ReportBadge } from "../../components/status";
 import { Alert, Button, Card, CardHeader, CopyButton, ErrorState, Field, Input, Select, Spinner, Textarea } from "../../components/ui";
 import { api, del, errorMessage, fieldErrors, patch, post, put } from "../../lib/api";
 import { formatDateTime } from "../../lib/format";
+import { pathLabel } from "../../lib/platform";
 
 interface Quote {
   responseId: string;
@@ -60,7 +61,7 @@ export function ReportDetailPage({ apiPath, readOnly = false, backTo, sessionLin
         </div>
         <p className="mt-2 text-sm text-ink-muted">
           {SOURCE_LABELS[r.source]}
-          {r.source === "owner" && ` · Revision ${r.revision}`} · Task: {r.task} · {GOAL_TYPE_SHORT[r.goalType]}:{" "}
+          {r.source === "owner" && ` · Revision ${r.revision}`} · Task: {r.task} · {r.platform === "web" ? GOAL_TYPE_SHORT[r.goalType] : GOAL_TYPE_SHORT[r.goalType].replace("Page", pathLabel(r.platform))}:{" "}
           <span className="font-mono">{r.goalTarget}</span>
         </p>
       </div>

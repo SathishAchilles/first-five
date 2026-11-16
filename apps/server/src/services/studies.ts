@@ -332,6 +332,7 @@ function toSummary(ctx: AppContext, s: StudyWithProject, participantCount: numbe
     projectId: s.projectId,
     projectName: s.project.name,
     websiteUrl: s.project.websiteUrl,
+    platform: s.project.platform,
     participantLimit: s.participantLimit,
     participantCount,
     createdAt: s.createdAt.toISOString(),

@@ -206,14 +206,17 @@ No location, personal info, device IDs, files, photos or messages are collected 
        "details": [
          {
            "appIDs": ["ABCDE12345.com.acme.shop"],
-           "components": [{ "/": "/ff/*", "comment": "First Five study and setup links" }]
+           "components": [
+             { "/": "/ff", "comment": "First Five setup links (no path after the base)" },
+             { "/": "/ff/*", "comment": "First Five study links (base + start screen)" }
+           ]
          }
        ]
      }
    }
    ```
 
-3. **Android:** add an intent filter with `android:autoVerify="true"` for `https://acme.example/ff`, and serve this file at `https://acme.example/.well-known/assetlinks.json`:
+3. **Android:** add an intent filter with `android:autoVerify="true"`, `android:scheme="https"`, `android:host="acme.example"` and `android:pathPrefix="/ff"` (this matches both the setup link `/ff` and study links `/ff/<screen>`), and serve this file at `https://acme.example/.well-known/assetlinks.json`:
 
    ```json
    [
@@ -229,7 +232,7 @@ No location, personal info, device IDs, files, photos or messages are collected 
    ```
 
    Use the fingerprint of the key that signs the build participants install (for Play internal testing, the Play app signing key).
-4. Serve a static fallback page at `https://acme.example/ff/*` saying "Open this link on the phone with the app installed, or enter the pairing code in the app". When a link opens in a browser, this page is what the participant sees.
+4. Serve a static fallback page at `https://acme.example/ff` and `https://acme.example/ff/*` saying "Open this link on the phone with the app installed, or enter the pairing code in the app". When a link opens in a browser, this page is what the participant sees.
 5. **No launch link?** Register a custom scheme (e.g. `acmeshop`) and enter it instead. Custom-scheme links can't fall back to a page, so the pairing code is the fallback.
 6. Verify: create the project, choose **Journey → Start setup**, scan the QR code with a phone that has the app installed, and check that the app opens in setup mode. Then check that the pairing code works with the link disabled.
 7. Distribute the build to participants (TestFlight, Play internal testing or an APK) and put the install link and instructions on the project; participants see them on the First Five page.

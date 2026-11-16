@@ -16,7 +16,7 @@ for (const c of CASES) {
   out.push(`| ${c.id} | ${c.tags.join(", ")} | ${issues} | ${c.answerKey.clean.join("") || "—"} | ${c.answerKey.mustNot.length} |`);
 }
 for (const c of CASES) {
-  out.push("", `## ${c.id}`, "", `**Tests:** ${c.purpose}`, "", `**Task:** ${c.study.task} Start \`${c.study.startPath}\`, goal: reach \`${c.study.goalTarget}\`.`, "");
+  out.push("", `## ${c.id}`, "", `**Tests:** ${c.purpose}`, "", `**Task:** ${c.study.task} Start \`${c.study.startPath}\`, goal: reach \`${c.study.goalTarget}\`.${c.study.platform ? ` Platform: ${c.study.platform} app (routes are screens, clicks are tagged element identifiers).` : ""}`, "");
   out.push("| | goal | steps | ease | Q2 answer | Q3 answer |", "|---|---|---|---|---|---|");
   for (const p of c.participants) {
     const a = p.answers;

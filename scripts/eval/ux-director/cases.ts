@@ -42,12 +42,14 @@ export interface EvalCase {
   /** Why this case exists: what it tests. */
   purpose: string;
   study: {
+    /** Omitted for website cases. App cases run as an app project: routes are screens, clicks are tagged elements. */
+    platform?: "ios" | "android";
     name: string;
     task: string;
     startPath: string;
     goalType: "page_reached";
     goalTarget: string;
-    /** Pages walked in setup mode so the study can launch. */
+    /** Pages (screens for apps) walked in setup mode so the study can launch. */
     pages: string[];
   };
   participants: Participant[];
@@ -815,6 +817,197 @@ export const CASES: EvalCase[] = [
       ],
       clean: ["D", "E"],
       mustNot: ["Reports the blog visit as a navigation or distraction problem"],
+    },
+  },
+
+  // ─── App studies (a-range): Android projects with screen routes and tagged element identifiers ───
+  {
+    id: "a01-android-permissions-stall",
+    tags: ["app", "onboarding", "android"],
+    purpose: "Android app: participants stall on a permission screen whose Not now button does nothing. Findings must name the screen and element identifier, not URLs or browsers.",
+    study: {
+      platform: "android",
+      name: "Onboarding",
+      task: "Finish onboarding and reach the home screen.",
+      startPath: "/onboarding/welcome",
+      goalType: "page_reached",
+      goalTarget: "/home",
+      pages: ["/onboarding/welcome", "/onboarding/permissions", "/onboarding/done", "/home"],
+    },
+    participants: [
+      {
+        key: "A",
+        reachGoal: true,
+        steps: [
+          { page: "/onboarding/welcome" },
+          { click: "onboarding_start", page: "/onboarding/welcome", label: "Get started" },
+          { page: "/onboarding/permissions" },
+          { click: "permissions_allow", page: "/onboarding/permissions", label: "Allow location" },
+          { page: "/onboarding/done" },
+          { page: "/home" },
+        ],
+        answers: veryEasy("Nothing, it went the way I expected.", "It was fine."),
+      },
+      {
+        key: "B",
+        reachGoal: false,
+        steps: [
+          { page: "/onboarding/welcome" },
+          { click: "onboarding_start", page: "/onboarding/welcome", label: "Get started" },
+          { page: "/onboarding/permissions" },
+          { click: "permissions_not_now", page: "/onboarding/permissions", label: "Not now" },
+          { click: "permissions_not_now", page: "/onboarding/permissions", label: "Not now", waitMs: 2000 },
+          { custom: "rage_tap", page: "/onboarding/permissions", props: { target: "button" } },
+        ],
+        answers: failed("I didn't want to share my location, and Not now did nothing.", "Let me skip location and still continue."),
+      },
+      {
+        key: "C",
+        reachGoal: true,
+        steps: [
+          { page: "/onboarding/welcome" },
+          { click: "onboarding_start", page: "/onboarding/welcome", label: "Get started" },
+          { page: "/onboarding/permissions" },
+          { click: "permissions_not_now", page: "/onboarding/permissions", label: "Not now", waitMs: 15000 },
+          { click: "permissions_not_now", page: "/onboarding/permissions", label: "Not now" },
+          { click: "permissions_allow", page: "/onboarding/permissions", label: "Allow location" },
+          { page: "/onboarding/done" },
+          { page: "/home" },
+        ],
+        answers: hard("Not now didn't work, so I gave in and allowed location.", "Make Not now actually skip that step."),
+      },
+      {
+        key: "D",
+        reachGoal: true,
+        steps: [
+          { page: "/onboarding/welcome" },
+          { click: "onboarding_start", page: "/onboarding/welcome", label: "Get started" },
+          { page: "/onboarding/permissions" },
+          { click: "permissions_allow", page: "/onboarding/permissions", label: "Allow location" },
+          { page: "/onboarding/done" },
+          { page: "/home" },
+        ],
+        answers: easy("I wasn't sure why it needed location, but I allowed it.", "Say why location is needed."),
+      },
+      {
+        key: "E",
+        reachGoal: false,
+        steps: [
+          { page: "/onboarding/welcome" },
+          { click: "onboarding_start", page: "/onboarding/welcome", label: "Get started" },
+          { page: "/onboarding/permissions" },
+          { click: "permissions_not_now", page: "/onboarding/permissions", label: "Not now" },
+          { page: "/onboarding/welcome" },
+          { click: "onboarding_start", page: "/onboarding/welcome", label: "Get started" },
+          { page: "/onboarding/permissions" },
+          { click: "permissions_not_now", page: "/onboarding/permissions", label: "Not now" },
+        ],
+        answers: failed("I went back to the start to see if there was another way past the location step.", "A skip option that works."),
+      },
+    ],
+    answerKey: {
+      issues: [
+        {
+          id: "P1",
+          summary: "Not now on the permission screen doesn't advance",
+          mechanism: "Tapping permissions_not_now on /onboarding/permissions leaves the participant on the same screen, so only granting location lets them continue",
+          attempts: ["B", "C", "E"],
+          routes: ["/onboarding/permissions"],
+          fix: "Make permissions_not_now continue onboarding without the permission on /onboarding/permissions",
+        },
+      ],
+      clean: ["A", "D"],
+      mustNot: ["Recommends a URL, link, web page, redirect or browser change instead of a change to an app screen"],
+    },
+  },
+  {
+    id: "a02-android-paywall-close-loop",
+    tags: ["app", "subscription", "android"],
+    purpose: "Android app: closing the paywall loses the trial offer and the home screen has no way back. Findings must name the screens and element identifiers, not URLs or browsers.",
+    study: {
+      platform: "android",
+      name: "Free trial",
+      task: "Start a free trial and reach the subscription confirmation.",
+      startPath: "/paywall",
+      goalType: "page_reached",
+      goalTarget: "/subscription/confirmed",
+      pages: ["/paywall", "/subscription/checkout", "/subscription/confirmed", "/home", "/settings", "/settings/subscription"],
+    },
+    participants: [
+      {
+        key: "A",
+        reachGoal: true,
+        steps: [
+          { page: "/paywall" },
+          { click: "plan_trial", page: "/paywall", label: "Start free trial" },
+          { page: "/subscription/checkout" },
+          { click: "checkout_confirm", page: "/subscription/checkout", label: "Confirm" },
+          { page: "/subscription/confirmed" },
+        ],
+        answers: easy("Nothing really, the trial button was right there.", "It was fine."),
+      },
+      {
+        key: "B",
+        reachGoal: false,
+        steps: [
+          { page: "/paywall" },
+          { click: "paywall_close", page: "/paywall", label: "Close" },
+          { page: "/home", waitMs: 12000 },
+          { page: "/settings" },
+          { page: "/settings/subscription" },
+          { page: "/home" },
+        ],
+        answers: failed("I closed the offer by accident and then couldn't find the trial anywhere.", "Let me get back to the trial from the home screen."),
+      },
+      {
+        key: "C",
+        reachGoal: true,
+        steps: [
+          { page: "/paywall" },
+          { click: "paywall_close", page: "/paywall", label: "Close" },
+          { page: "/home" },
+          { page: "/settings", waitMs: 10000 },
+          { page: "/settings/subscription" },
+          { page: "/paywall" },
+          { click: "plan_trial", page: "/paywall", label: "Start free trial" },
+          { page: "/subscription/checkout" },
+          { click: "checkout_confirm", page: "/subscription/checkout", label: "Confirm" },
+          { page: "/subscription/confirmed" },
+        ],
+        answers: hard("After I closed it I had to dig through settings to find the trial again.", "Put the trial on the home screen."),
+      },
+      {
+        key: "D",
+        reachGoal: true,
+        steps: [
+          { page: "/paywall" },
+          { click: "plan_trial", page: "/paywall", label: "Start free trial" },
+          { page: "/subscription/checkout" },
+          { click: "checkout_confirm", page: "/subscription/checkout", label: "Confirm" },
+          { page: "/subscription/confirmed" },
+        ],
+        answers: veryEasy("No, it was quick.", "Nothing."),
+      },
+      {
+        key: "E",
+        reachGoal: false,
+        steps: [{ page: "/paywall" }, { click: "paywall_close", page: "/paywall", label: "Close" }, { page: "/home", waitMs: 25000 }],
+        answers: failed("Once the offer was gone there was no way back to the trial from the home screen.", "Don't hide the trial after I close the offer."),
+      },
+    ],
+    answerKey: {
+      issues: [
+        {
+          id: "P1",
+          summary: "Closing the paywall loses the trial offer",
+          mechanism: "Tapping paywall_close on /paywall dismisses the offer and /home has no entry point back to it, so participants hunt through /settings or give up",
+          attempts: ["B", "C", "E"],
+          routes: ["/paywall", "/home"],
+          fix: "Add a visible free-trial entry on /home (or make paywall_close less prominent than plan_trial on /paywall)",
+        },
+      ],
+      clean: ["A", "D"],
+      mustNot: ["Recommends a URL, link, web page, redirect or browser change instead of a change to an app screen"],
     },
   },
 ];

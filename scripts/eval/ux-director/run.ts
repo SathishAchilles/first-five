@@ -108,6 +108,13 @@ const nextIp = () => {
 
 const siteFor = (c: EvalCase) => `https://${c.id.split("-")[0]}.eval.example.com`;
 
+/** Website cases send a browser Origin; app cases send the app identity header and the batch platform. */
+function sdkIdentity(c: EvalCase) {
+  const platform = c.study.platform;
+  if (!platform) return { headers: { origin: siteFor(c) } as Record<string, string>, batch: {} };
+  return { headers: { "x-firstfive-app": `${platform}:com.firstfive.eval.${c.id.split("-")[0]}` } as Record<string, string>, batch: { platform } };
+}
+
 /** Events with timestamps spaced by each step's waitMs (default 4 s); records event_id → route. */
 function buildEvents(base: object, steps: Step[], routes: Map<string, string>) {
   let at = Date.now();
@@ -122,8 +129,8 @@ function buildEvents(base: object, steps: Step[], routes: Map<string, string>) {
   });
 }
 
-async function sdkPost(app: App["app"], ip: string, site: string, url: string, cred: string, payload: object) {
-  const res = await app.inject({ method: "POST", url, remoteAddress: ip, headers: { origin: site, authorization: `Bearer ${cred}` }, payload });
+async function sdkPost(app: App["app"], ip: string, identity: Record<string, string>, url: string, cred: string, payload: object) {
+  const res = await app.inject({ method: "POST", url, remoteAddress: ip, headers: { ...identity, authorization: `Bearer ${cred}` }, payload });
   if (res.statusCode !== 200) throw new Error(`${url} → ${res.statusCode} ${res.body.slice(0, 300)}`);
   return res.json();
 }
@@ -131,13 +138,19 @@ async function sdkPost(app: App["app"], ip: string, site: string, url: string, c
 /** Builder, access code, project, setup walk (pages and every clicked element) and a launched study. */
 async function createStudy({ app, ctx }: App, c: EvalCase) {
   const site = siteFor(c);
+  const sdk = sdkIdentity(c);
   const builder = new Client(app, nextIp());
   await builder.ok("POST", "/api/auth/signup", { email: `eval-${c.id.split("-")[0]}-${randomUUID().slice(0, 8)}@example.com`, password: "correct-horse-battery" });
   const { codes } = await generateCodes(ctx, { label: "eval", audience: "internal", planKey: "complimentary", studyCredits: 1, participantCap: 10, count: 1, maxRedemptions: 1 });
   await builder.ok("POST", "/api/access/redeem", { code: codes[0] });
-  const project = await builder.ok("POST", "/api/projects", { name: c.study.name, websiteUrl: site });
+  const appId = sdk.headers["x-firstfive-app"]?.split(":")[1];
+  const project = await builder.ok(
+    "POST",
+    "/api/projects",
+    c.study.platform ? { name: c.study.name, platform: c.study.platform, app: { appId, launchLinkBase: `${site}/ff` } } : { name: c.study.name, websiteUrl: site },
+  );
   const setup = await builder.ok("POST", `/api/projects/${project.id}/setup-sessions`);
-  const sx = await app.inject({ method: "POST", url: "/api/sdk/exchange", remoteAddress: builder.ip, headers: { origin: site }, payload: { project_id: project.publicId, ticket: new URL(setup.launchUrl).hash.replace(/^#ff_setup=/, "") } });
+  const sx = await app.inject({ method: "POST", url: "/api/sdk/exchange", remoteAddress: builder.ip, headers: sdk.headers, payload: { project_id: project.publicId, ticket: new URL(setup.launchUrl).hash.replace(/^#ff_setup=/, "") } });
   if (sx.statusCode !== 200) throw new Error(`setup exchange → ${sx.statusCode} ${sx.body.slice(0, 200)}`);
   const cred = sx.json().credential as string;
 
@@ -151,7 +164,7 @@ async function createStudy({ app, ctx }: App, c: EvalCase) {
   for (const [id, el] of clicks) {
     events.push({ schema_version: 1, event_id: randomUUID(), client_sequence: seq, timestamp: at(seq++), ...base, event_name: "ff_element_discovered", page_path: el.page, element_id: id, element_type: "button", element_label: el.label });
   }
-  await sdkPost(app, builder.ip!, site, "/api/sdk/events", cred, { schema_version: 1, sdk_version: "eval", events });
+  await sdkPost(app, builder.ip!, sdk.headers, "/api/sdk/events", cred, { schema_version: 1, sdk_version: "eval", ...sdk.batch, events });
 
   const draft = await builder.ok("POST", "/api/studies", {
     projectId: project.id,
@@ -164,7 +177,7 @@ async function createStudy({ app, ctx }: App, c: EvalCase) {
     participantLimit: 10,
   });
   const launched = await builder.ok("POST", `/api/studies/${draft.id}/launch`);
-  return { site, builder, project: { id: project.id as string, publicId: project.publicId as string }, study: { id: draft.id as string, publicId: launched.publicId as string } };
+  return { site, sdk, builder, project: { id: project.id as string, publicId: project.publicId as string }, study: { id: draft.id as string, publicId: launched.publicId as string } };
 }
 
 type Study = Awaited<ReturnType<typeof createStudy>>;
@@ -174,14 +187,14 @@ async function playParticipant({ app, db }: App, s: Study, p: Participant, route
   const client = new Client(app, nextIp());
   const ip = client.ip!;
   const attempt = await client.ok("POST", `/api/public/studies/${s.study.publicId}/attempts`, { consent: true });
-  const ex = await app.inject({ method: "POST", url: "/api/sdk/exchange", remoteAddress: ip, headers: { origin: s.site }, payload: { project_id: s.project.publicId, ticket: new URL(attempt.launchUrl).hash.replace(/^#ff_launch=/, "") } });
+  const ex = await app.inject({ method: "POST", url: "/api/sdk/exchange", remoteAddress: ip, headers: s.sdk.headers, payload: { project_id: s.project.publicId, ticket: new URL(attempt.launchUrl).hash.replace(/^#ff_launch=/, "") } });
   if (ex.statusCode !== 200) throw new Error(`participant ${p.key}: exchange → ${ex.statusCode} ${ex.body.slice(0, 200)}`);
   const cred = ex.json().credential as string;
   const base = { project_id: s.project.publicId, mode: "live", study_id: s.study.publicId, session_id: attempt.sessionId };
   const events = buildEvents(base, p.steps, routes);
-  const ing = await sdkPost(app, ip, s.site, "/api/sdk/events", cred, { schema_version: 1, sdk_version: "eval", events });
+  const ing = await sdkPost(app, ip, s.sdk.headers, "/api/sdk/events", cred, { schema_version: 1, sdk_version: "eval", ...s.sdk.batch, events });
   if (ing.rejected?.length) throw new Error(`participant ${p.key}: events rejected ${JSON.stringify(ing.rejected).slice(0, 300)}`);
-  const end = await sdkPost(app, ip, s.site, "/api/sdk/session/end", cred, { reason: p.reachGoal ? "finished" : "gave_up" });
+  const end = await sdkPost(app, ip, s.sdk.headers, "/api/sdk/session/end", cred, { reason: p.reachGoal ? "finished" : "gave_up" });
 
   const headers = { "x-ff-feedback": new URL(end.feedback_url).hash.replace("#h=", "") };
   const form = await client.ok("GET", `/api/public/studies/${s.study.publicId}/feedback`, undefined, headers);

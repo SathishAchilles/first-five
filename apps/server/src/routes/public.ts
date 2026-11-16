@@ -36,6 +36,7 @@ export async function publicRoutes(app: FastifyInstance, ctx: AppContext) {
       task: version.task,
       timeLimitSeconds: version.timeLimitSeconds,
       websiteName: study.project.name,
+      platform: study.project.platform,
       status,
       consentTextVersion: CONSENT_TEXT_VERSION,
       existingAttempt: await getAttemptForParticipant(ctx, publicId, participantToken(req, publicId)),

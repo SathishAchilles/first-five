@@ -12,11 +12,12 @@
 import type { AttemptState } from "@firstfive/shared";
 import { CONSENT_TEXT_VERSION } from "@firstfive/shared";
 import { HANDOFF_FRAGMENT_KEYS, SDK_LIMITS } from "@firstfive/sdk-contract";
-import type { Prisma, StudySession } from "@prisma/client";
+import type { Prisma, Project, ProjectApp, StudySession } from "@prisma/client";
 import type { AppContext } from "../context";
 import { audit } from "../lib/audit";
-import { publicId, randomToken, sha256 } from "../lib/crypto";
+import { publicId, randomCode, randomToken, sha256 } from "../lib/crypto";
 import { AppError, conflict, gone, notFound } from "../lib/errors";
+import { appLaunchUrl } from "../lib/url";
 
 export const LAUNCH_TICKET_TTL_MS = 10 * 60 * 1000;
 export const FEEDBACK_TICKET_TTL_MS = 2 * 60 * 60 * 1000;
@@ -32,7 +33,7 @@ export async function findInviteByToken(ctx: AppContext, studyId: string, token:
 }
 
 export async function getPublicStudy(ctx: AppContext, studyPublicId: string) {
-  const study = await ctx.db.study.findUnique({ where: { publicId: studyPublicId }, include: { project: true } });
+  const study = await ctx.db.study.findUnique({ where: { publicId: studyPublicId }, include: { project: { include: { app: true } } } });
   if (!study) throw notFound("Test");
   return study;
 }
@@ -55,27 +56,39 @@ export function publicStudyStatus(study: { status: string; expiresAt: Date | nul
   }
 }
 
-async function issueLaunchTicket(tx: Prisma.TransactionClient, session: StudySession, projectId: string, origin: string) {
+type LaunchProject = Project & { app: ProjectApp | null };
+
+/** Issues the one-time live ticket; app projects also get a pairing code for the same ticket. */
+async function issueLaunchTicket(tx: Prisma.TransactionClient, session: StudySession, project: LaunchProject) {
   const ticket = randomToken();
+  const pairingCode = project.app ? randomCode() : null;
   await tx.sdkTicket.create({
     data: {
       kind: "live_launch",
       tokenHash: sha256(ticket),
-      projectId,
+      projectId: project.id,
       studySessionId: session.id,
-      allowedOrigin: origin,
+      allowedOrigin: project.canonicalOrigin,
+      pairingCodeHash: pairingCode ? sha256(pairingCode) : null,
       expiresAt: new Date(Math.min(Date.now() + LAUNCH_TICKET_TTL_MS, session.deadlineAt.getTime())),
     },
   });
-  return ticket;
+  return { ticket, pairingCode };
 }
 
-function launchUrlFor(websiteUrl: string, startPath: string, ticket: string) {
-  const u = new URL(websiteUrl);
+function launchUrlFor(project: LaunchProject, startPath: string, ticket: string) {
+  const fragment = `${HANDOFF_FRAGMENT_KEYS.live}=${ticket}`;
+  if (project.app) return appLaunchUrl(project.app, startPath, fragment);
+  const u = new URL(project.websiteUrl);
   u.pathname = startPath;
   u.search = "";
-  u.hash = `${HANDOFF_FRAGMENT_KEYS.live}=${ticket}`;
+  u.hash = fragment;
   return u.href;
+}
+
+/** What an app study's participant page shows next to the link: the pairing code and the builder's install help. */
+function appHandoff(project: LaunchProject, pairingCode: string | null) {
+  return { pairingCode, installInstructions: project.app?.installInstructions ?? null, installUrl: project.app?.installUrl ?? null };
 }
 
 /** Poll until the session has stored an event with client_sequence >= target, or the timeout passes. */
@@ -121,10 +134,18 @@ export async function startAttempt(ctx: AppContext, studyPublicId: string, parti
     const existing = await ctx.db.studySession.findFirst({ where: { inviteId: invite.id }, orderBy: { startedAt: "desc" } });
     if (existing && existing.status === "pending" && existing.deadlineAt.getTime() > Date.now()) {
       // Browser refresh / revisit: same attempt. Issue a fresh launch ticket only if the website hasn't connected yet.
-      const ticket = existing.launchExchangedAt
-        ? null
-        : await ctx.db.$transaction((tx) => issueLaunchTicket(tx, existing, study.projectId, study.project.canonicalOrigin));
-      return { newToken: null, attempt: toAttemptState(ctx, study.publicId, existing, ticket ? launchUrlFor(study.project.websiteUrl, version.startPath, ticket) : null, null) };
+      const issued = existing.launchExchangedAt ? null : await ctx.db.$transaction((tx) => issueLaunchTicket(tx, existing, study.project));
+      return {
+        newToken: null,
+        attempt: toAttemptState(
+          ctx,
+          study.publicId,
+          existing,
+          issued ? launchUrlFor(study.project, version.startPath, issued.ticket) : null,
+          null,
+          appHandoff(study.project, issued?.pairingCode ?? null),
+        ),
+      };
     }
     if (existing && version.repeatPolicy === "block_repeats") {
       throw conflict("already_participated", "You've already taken this test. Thank you!");
@@ -172,17 +193,24 @@ export async function startAttempt(ctx: AppContext, studyPublicId: string, parti
     await tx.criticalEventReceipt.create({
       data: { studySessionId: session.id, kind: "session_started", occurredAt: now, verified: true },
     });
-    const ticket = await issueLaunchTicket(tx, session, study.projectId, study.project.canonicalOrigin);
+    const issued = await issueLaunchTicket(tx, session, study.project);
     if (!isRepeat) {
       const counted = await tx.studySession.count({ where: { studyId: study.id, isRepeat: false, status: { not: "invalid" } } });
       if (counted >= fresh.participantLimit) await tx.study.update({ where: { id: study.id }, data: { status: "full" } });
     }
     await audit(tx, { actorType: "participant", action: "session.started", resourceType: "study_session", resourceId: session.id, metadata: { isRepeat } });
-    return { token, session, ticket };
+    return { token, session, issued };
   });
   return {
     newToken: result.token,
-    attempt: toAttemptState(ctx, study.publicId, result.session, launchUrlFor(study.project.websiteUrl, version.startPath, result.ticket), null),
+    attempt: toAttemptState(
+      ctx,
+      study.publicId,
+      result.session,
+      launchUrlFor(study.project, version.startPath, result.issued.ticket),
+      null,
+      appHandoff(study.project, result.issued.pairingCode),
+    ),
   };
 }
 
@@ -192,12 +220,14 @@ export function toAttemptState(
   s: StudySession,
   launchUrl: string | null,
   feedbackTicket: string | null,
+  handoff: { pairingCode: string | null; installInstructions: string | null; installUrl: string | null } = { pairingCode: null, installInstructions: null, installUrl: null },
 ): AttemptState {
   return {
     sessionId: s.publicId,
     status: s.status,
     deadlineAt: s.deadlineAt.toISOString(),
     launchUrl,
+    ...handoff,
     isRepeat: s.isRepeat,
     feedbackStatus: s.feedbackStatus,
     feedbackUrl: feedbackTicket ? feedbackUrlFor(ctx.config.appUrl, studyPublicId, feedbackTicket) : null,

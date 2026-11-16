@@ -1,13 +1,13 @@
-import type { ConnectionCheck, ProjectDetail, ProjectSummary, SnippetInfo } from "@firstfive/shared";
-import { INTEGRATION_STATUS_HELP } from "@firstfive/shared";
+import type { ConnectionCheck, CreateProjectInput, ProjectAppInput, ProjectDetail, ProjectSummary, SnippetInfo } from "@firstfive/shared";
+import { APP_ID_PATTERN, CUSTOM_SCHEME_PATTERN, INTEGRATION_STATUS_HELP } from "@firstfive/shared";
 import { HANDOFF_FRAGMENT_KEYS, SNIPPET_ATTRIBUTES } from "@firstfive/sdk-contract";
-import type { Project, ProjectOrigin } from "@prisma/client";
+import type { Project, ProjectApp, ProjectOrigin } from "@prisma/client";
 import type { AppConfig } from "../config";
 import type { AppContext } from "../context";
 import { audit } from "../lib/audit";
-import { publicId, randomToken, sha256 } from "../lib/crypto";
-import { AppError, notFound } from "../lib/errors";
-import { normalizeOrigin, normalizeWebsiteUrl } from "../lib/url";
+import { publicId, randomCode, randomToken, sha256 } from "../lib/crypto";
+import { AppError, badRequest, notFound } from "../lib/errors";
+import { appIdentity, appLaunchUrl, normalizeOrigin, normalizeWebsiteUrl } from "../lib/url";
 import { assertCanCreateProject } from "./entitlements";
 import { recordConversion } from "./conversions";
 
@@ -41,9 +41,46 @@ export async function getOwnedProject(ctx: AppContext, userId: string, projectId
   return project;
 }
 
-export async function createProject(ctx: AppContext, userId: string, input: { name: string; websiteUrl: string; description?: string }) {
+/** Validates an app project's settings (design D12). Its app identity takes the place of a website origin. */
+function appSettings(ctx: AppContext, platform: "ios" | "android", app: ProjectAppInput | undefined) {
+  const fields: Record<string, string> = {};
+  const appId = app?.appId ?? "";
+  if (!APP_ID_PATTERN.test(appId)) fields.appId = "Use the reverse-domain form, such as com.acme.shop";
+  let launchLinkBase: string | null = null;
+  if (app?.launchLinkBase) {
+    try {
+      launchLinkBase = normalizeWebsiteUrl(app.launchLinkBase, { allowLocalhost: !ctx.config.isProduction }).url;
+    } catch (err) {
+      fields.launchLinkBase = err instanceof AppError ? err.message : "Enter a secure https:// link";
+    }
+  }
+  const customScheme = app?.customScheme ?? null;
+  if (customScheme && !CUSTOM_SCHEME_PATTERN.test(customScheme)) {
+    fields.customScheme = "Use 2–32 lowercase letters, digits, +, . or -, starting with a letter";
+  }
+  if (!app?.launchLinkBase && !customScheme) fields.launchLinkBase = "Enter a launch link, or a custom scheme if your app has no universal link or App Link";
+  const installUrl = app?.installUrl ?? null;
+  if (installUrl && !isHttpsUrl(installUrl)) fields.installUrl = "Use a secure https:// link, such as a TestFlight or internal testing link";
+  if (Object.keys(fields).length) throw badRequest(Object.values(fields)[0]!, fields);
+  return { platform, appId, launchLinkBase, customScheme, installInstructions: app?.installInstructions ?? null, installUrl };
+}
+
+function isHttpsUrl(value: string) {
+  try {
+    return new URL(value).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+export async function createProject(ctx: AppContext, userId: string, input: CreateProjectInput) {
   await assertCanCreateProject(ctx.db, ctx.config, userId);
-  const { url, origin } = normalizeWebsiteUrl(input.websiteUrl, { allowLocalhost: !ctx.config.isProduction });
+  const platform = input.platform ?? "web";
+  const app = platform === "web" ? null : appSettings(ctx, platform, input.app);
+  // App projects keep the launch link in websiteUrl so existing NOT NULL columns stay valid.
+  const { url, origin } = app
+    ? { url: app.launchLinkBase ?? `${app.customScheme}://ff`, origin: appIdentity(app.platform, app.appId) }
+    : normalizeWebsiteUrl(input.websiteUrl ?? "", { allowLocalhost: !ctx.config.isProduction });
   return ctx.db.$transaction(async (tx) => {
     const project = await tx.project.create({
       data: {
@@ -51,10 +88,12 @@ export async function createProject(ctx: AppContext, userId: string, input: { na
         publicId: publicId("ffp"),
         name: input.name,
         description: input.description || null,
+        platform,
         websiteUrl: url,
         canonicalOrigin: origin,
         origins: { create: { origin } },
         sdkConfig: { create: {} },
+        ...(app ? { app: { create: app } } : {}),
       },
     });
     await audit(tx, {
@@ -63,15 +102,21 @@ export async function createProject(ctx: AppContext, userId: string, input: { na
       action: "project.created",
       resourceType: "project",
       resourceId: project.id,
-      metadata: { publicId: project.publicId, origin },
+      metadata: { publicId: project.publicId, origin, platform },
     });
     await recordConversion(tx, ctx.config, "project_created", { userId });
     return project;
   });
 }
 
+/** App projects have a single app identity instead of an origin allowlist. */
+function assertWebsiteOrigins(project: Project) {
+  if (project.platform !== "web") throw new AppError(400, "not_supported", "App projects are identified by their app ID, so they have no website addresses to manage.");
+}
+
 export async function addOrigin(ctx: AppContext, userId: string, projectId: string, rawOrigin: string) {
   const project = await getOwnedProject(ctx, userId, projectId);
+  assertWebsiteOrigins(project);
   const origin = normalizeOrigin(rawOrigin, { allowLocalhost: !ctx.config.isProduction });
   await ctx.db.projectOrigin.upsert({
     where: { projectId_origin: { projectId: project.id, origin } },
@@ -83,6 +128,7 @@ export async function addOrigin(ctx: AppContext, userId: string, projectId: stri
 
 export async function removeOrigin(ctx: AppContext, userId: string, projectId: string, origin: string) {
   const project = await getOwnedProject(ctx, userId, projectId);
+  assertWebsiteOrigins(project);
   if (origin === project.canonicalOrigin) {
     throw new AppError(409, "canonical_origin", "The main website address can't be removed.");
   }
@@ -104,6 +150,7 @@ function toSummary(p: Project, studyCount: number): ProjectSummary {
     publicId: p.publicId,
     name: p.name,
     websiteUrl: p.websiteUrl,
+    platform: p.platform,
     description: p.description,
     integrationStatus: p.integrationStatus,
     studyCount,
@@ -114,16 +161,20 @@ function toSummary(p: Project, studyCount: number): ProjectSummary {
 
 export async function getProjectDetail(ctx: AppContext, userId: string, projectId: string): Promise<ProjectDetail> {
   const p = await getOwnedProject(ctx, userId, projectId);
-  const [origins, studyCount] = await Promise.all([
+  const [origins, studyCount, app] = await Promise.all([
     ctx.db.projectOrigin.findMany({ where: { projectId: p.id }, orderBy: { createdAt: "asc" } }),
     ctx.db.study.count({ where: { projectId: p.id } }),
+    ctx.db.projectApp.findUnique({ where: { projectId: p.id } }),
   ]);
-  return toDetail(ctx.config, p, origins, studyCount);
+  return toDetail(ctx.config, p, origins, studyCount, app);
 }
 
-function toDetail(config: AppConfig, p: Project, origins: ProjectOrigin[], studyCount: number): ProjectDetail {
+function toDetail(config: AppConfig, p: Project, origins: ProjectOrigin[], studyCount: number, app: ProjectApp | null): ProjectDetail {
   return {
     ...toSummary(p, studyCount),
+    app: app
+      ? { appId: app.appId, launchLinkBase: app.launchLinkBase, customScheme: app.customScheme, installInstructions: app.installInstructions, installUrl: app.installUrl }
+      : null,
     canonicalOrigin: p.canonicalOrigin,
     origins: origins.map((o) => ({ origin: o.origin, verifiedAt: o.verifiedAt?.toISOString() ?? null })),
     lastConfigPingAt: p.lastConfigPingAt?.toISOString() ?? null,
@@ -170,7 +221,10 @@ export async function checkConnection(ctx: AppContext, userId: string, projectId
 /** Starts an authorized setup walkthrough and returns the one-time launch URL. */
 export async function startSetupSession(ctx: AppContext, userId: string, projectId: string) {
   const p = await getOwnedProject(ctx, userId, projectId);
+  const app = p.platform === "web" ? null : await ctx.db.projectApp.findUnique({ where: { projectId: p.id } });
   const ticket = randomToken();
+  // Apps also get a short code to type in when the link can't open the app.
+  const pairingCode = app ? randomCode() : null;
   const now = Date.now();
   const result = await ctx.db.$transaction(async (tx) => {
     await tx.setupSession.updateMany({
@@ -186,6 +240,7 @@ export async function startSetupSession(ctx: AppContext, userId: string, project
         tokenHash: sha256(ticket),
         projectId: p.id,
         setupSessionId: setup.id,
+        pairingCodeHash: pairingCode ? sha256(pairingCode) : null,
         expiresAt: new Date(now + SETUP_TICKET_TTL_MS),
       },
     });
@@ -195,9 +250,15 @@ export async function startSetupSession(ctx: AppContext, userId: string, project
     await ctx.db.project.update({ where: { id: p.id }, data: { integrationStatus: "awaiting_connection" } });
   }
   await audit(ctx.db, { actorUserId: userId, actorType: "user", action: "setup_session.started", resourceType: "project", resourceId: p.id });
-  const launch = new URL(p.websiteUrl);
-  launch.hash = `${HANDOFF_FRAGMENT_KEYS.setup}=${ticket}`;
-  return { setupSessionId: result.id, launchUrl: launch.href, expiresAt: result.expiresAt.toISOString() };
+  const fragment = `${HANDOFF_FRAGMENT_KEYS.setup}=${ticket}`;
+  let launchUrl: string;
+  if (app) launchUrl = appLaunchUrl(app, "", fragment);
+  else {
+    const launch = new URL(p.websiteUrl);
+    launch.hash = fragment;
+    launchUrl = launch.href;
+  }
+  return { setupSessionId: result.id, launchUrl, pairingCode, expiresAt: result.expiresAt.toISOString() };
 }
 
 export async function getDiscovery(ctx: AppContext, userId: string, projectId: string) {

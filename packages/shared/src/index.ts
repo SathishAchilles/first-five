@@ -80,11 +80,35 @@ export const TrackEventSchema = z.object({
 
 // ───────────────────────────── Projects ─────────────────────────────
 
-export const CreateProjectSchema = z.object({
-  name: trimmed(80).min(1, "Give your website a name"),
-  websiteUrl: trimmed(2048).min(1, "Enter your website address"),
-  description: trimmed(280).optional(),
+export const PLATFORMS = ["web", "ios", "android"] as const;
+export type Platform = (typeof PLATFORMS)[number];
+
+/** Reverse-domain bundle ID (iOS) or application ID (Android), e.g. com.acme.shop. */
+export const APP_ID_PATTERN = /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+$/;
+/** Custom URL scheme used when an app has no universal link or App Link, e.g. acmeshop. */
+export const CUSTOM_SCHEME_PATTERN = /^[a-z][a-z0-9+.-]{1,31}$/;
+
+export const ProjectAppSchema = z.object({
+  appId: trimmed(255).min(1, "Enter the app's bundle ID or application ID"),
+  launchLinkBase: optionalText(2048),
+  customScheme: optionalText(32),
+  installInstructions: optionalText(500),
+  installUrl: optionalText(2048),
 });
+export type ProjectAppInput = z.infer<typeof ProjectAppSchema>;
+
+export const CreateProjectSchema = z
+  .object({
+    name: trimmed(80).min(1, "Give your website a name"),
+    platform: z.enum(PLATFORMS).default("web"),
+    websiteUrl: trimmed(2048).optional(),
+    app: ProjectAppSchema.optional(),
+    description: trimmed(280).optional(),
+  })
+  .superRefine((v, issue) => {
+    if (v.platform === "web" && !v.websiteUrl) issue.addIssue({ code: "custom", path: ["websiteUrl"], message: "Enter your website address" });
+    if (v.platform !== "web" && !v.app) issue.addIssue({ code: "custom", path: ["appId"], message: "Enter the app's bundle ID or application ID" });
+  });
 export type CreateProjectInput = z.infer<typeof CreateProjectSchema>;
 
 export const AddOriginSchema = z.object({ origin: trimmed(2048).min(1) });

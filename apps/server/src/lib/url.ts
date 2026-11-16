@@ -47,6 +47,15 @@ export function parseAppHeader(value: string | undefined): string | null {
   return m ? appIdentity(m[1] as "ios" | "android", m[2]!) : null;
 }
 
+/**
+ * Link that opens an app project: the universal link / App Link base when set,
+ * else the custom scheme. Built by concatenation because URL rejects some custom schemes.
+ */
+export function appLaunchUrl(app: { launchLinkBase: string | null; customScheme: string | null }, path: string, fragment: string): string {
+  const base = app.launchLinkBase ? app.launchLinkBase.replace(/\/+$/, "") : `${app.customScheme}://ff`;
+  return `${base}${path}#${fragment}`;
+}
+
 /** Strip query/fragment, collapse duplicate slashes, cap length. Never keeps query strings (may hold PII). */
 export function sanitizePath(path: string): string {
   let p = path.split(/[?#]/)[0] ?? "/";

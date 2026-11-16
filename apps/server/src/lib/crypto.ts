@@ -42,6 +42,13 @@ export function generateInvitationCode(): string {
   return `FF-${groups.join("-")}`;
 }
 
+/** Pairing code: 8 Crockford base32 characters (40 bits), e.g. 7KQ2M9XA. */
+export function randomCode(length = 8): string {
+  let out = "";
+  for (let i = 0; i < length; i++) out += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
+  return out;
+}
+
 /** Canonical form used for hashing: uppercase, no separators, common look-alikes mapped. */
 export function normalizeInvitationCode(input: string): string {
   const s = input.toUpperCase().replace(/[\s-]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");

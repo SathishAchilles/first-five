@@ -55,11 +55,16 @@ export interface ImpersonationState {
   expiresAt: string;
 }
 
+/** What a project tests: a website or an iOS or Android app. */
+export type ProjectPlatform = "web" | "ios" | "android";
+
 export interface ProjectSummary {
   id: string;
   publicId: string;
   name: string;
+  /** For app projects: the launch link base, or `<scheme>://ff`. */
   websiteUrl: string;
+  platform: ProjectPlatform;
   description: string | null;
   integrationStatus: IntegrationStatus;
   studyCount: number;
@@ -76,7 +81,17 @@ export interface SnippetInfo {
   assistantPrompt: string;
 }
 
+export interface ProjectAppInfo {
+  appId: string;
+  launchLinkBase: string | null;
+  customScheme: string | null;
+  installInstructions: string | null;
+  installUrl: string | null;
+}
+
 export interface ProjectDetail extends ProjectSummary {
+  /** App projects: null for websites. */
+  app: ProjectAppInfo | null;
   canonicalOrigin: string;
   origins: { origin: string; verifiedAt: string | null }[];
   lastConfigPingAt: string | null;
@@ -117,6 +132,8 @@ export interface DiscoveryResponse {
 export interface SetupLaunchResponse {
   setupSessionId: string;
   launchUrl: string;
+  /** App projects only: the code to type into the app when the link can't open it. */
+  pairingCode: string | null;
   expiresAt: string;
 }
 
@@ -382,6 +399,7 @@ export interface PublicStudyInfo {
   task: string;
   timeLimitSeconds: number;
   websiteName: string;
+  platform: ProjectPlatform;
   status: "open" | "closed" | "full" | "expired" | "paused" | "not_launched";
   consentTextVersion: string;
   /** Present when this browser already has an attempt on this study. */
@@ -393,6 +411,11 @@ export interface AttemptState {
   status: SessionStatus;
   deadlineAt: string;
   launchUrl: string | null;
+  /** App studies: code to type into the app if the link can't open it (null once the app has connected). */
+  pairingCode: string | null;
+  /** App studies: the builder's install help (TestFlight, internal testing or APK). */
+  installInstructions: string | null;
+  installUrl: string | null;
   isRepeat: boolean;
   feedbackStatus: FeedbackStatus;
   feedbackUrl: string | null;

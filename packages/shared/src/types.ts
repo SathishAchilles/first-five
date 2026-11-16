@@ -400,7 +400,7 @@ export interface FeedbackQuestionDto {
   position: number;
   kind: "ease_scale" | "open_text";
   text: string;
-  source: "standard" | "fallback" | "ux_director" | "agenticorg";
+  source: "standard" | "fallback" | "ux_director" | "agenticorg" | "anchored";
   optional: boolean;
   options?: { value: string; label: string }[];
 }

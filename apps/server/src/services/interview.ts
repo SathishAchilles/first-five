@@ -6,6 +6,7 @@ import { audit } from "../lib/audit";
 import { sha256 } from "../lib/crypto";
 import { AppError, gone } from "../lib/errors";
 import { sanitizeParticipantText } from "../lib/url";
+import { anchoredQuestion, intendedSteps } from "./prompts";
 import { analyzeTimeline } from "./timeline";
 
 export const STANDARD_QUESTIONS = {
@@ -34,17 +35,20 @@ async function ensureQuestions(ctx: AppContext, sessionId: string): Promise<Inte
   const existing = await ctx.db.interviewQuestion.findMany({ where: { studySessionId: sessionId }, orderBy: { position: "asc" } });
   if (existing.length >= 3) return existing;
 
-  // Contextual question: only when the UX Director is genuinely connected; otherwise the neutral fallback.
-  let q2Text: string = STANDARD_QUESTIONS.q2_context.fallbackText;
-  let q2Source: "fallback" | "ux_director" = "fallback";
+  const session = await ctx.db.studySession.findUniqueOrThrow({ where: { id: sessionId }, include: { studyVersion: true, events: true, study: true } });
+  // An in-task question the tester didn't answer (or, without prompt events, the first detour off the
+  // intended path) anchors Q2 to that step, for studies with in-task questions on.
+  // Otherwise the contextual question, only when the UX Director is genuinely connected; otherwise the neutral fallback.
+  const anchor = session.study.promptsEnabled ? anchoredQuestion(session.events, intendedSteps(session.studyVersion), { deriveOffPath: true }) : null;
+  let q2Text: string = anchor?.text ?? STANDARD_QUESTIONS.q2_context.fallbackText;
+  let q2Source: "fallback" | "ux_director" | "anchored" = anchor ? "anchored" : "fallback";
   let q2RunId: string | null = null;
-  if (ctx.providers.uxDirector.configured && ctx.providers.uxDirector.implemented) {
+  if (!anchor && ctx.providers.uxDirector.configured && ctx.providers.uxDirector.implemented) {
     const timeoutMs = ctx.config.UX_DIRECTOR_Q2_TIMEOUT_MS;
     const run = await ctx.db.agentRun.create({ data: { provider: "ux_director", kind: "contextual_question", studySessionId: sessionId, status: "running" } });
     const started = Date.now();
     let outcome: { status: string; error?: string; details?: object } = { status: "fallback", error: "timed out" };
     try {
-      const session = await ctx.db.studySession.findUniqueOrThrow({ where: { id: sessionId }, include: { studyVersion: true, events: true } });
       run.studyId = session.studyId;
       const analysis = analyzeTimeline(session.events, { startedAt: session.startedAt, verifiedGoalEventId: session.verifiedGoalEventId });
       const generated = await Promise.race([

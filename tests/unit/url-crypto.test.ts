@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateInvitationCode, normalizeInvitationCode, publicId } from "../../apps/server/src/lib/crypto";
-import { normalizeWebsiteUrl, pathsEqual, sanitizeLabel, sanitizePath } from "../../apps/server/src/lib/url";
+import { appIdentity, normalizeWebsiteUrl, parseAppHeader, pathsEqual, sanitizeLabel, sanitizePath } from "../../apps/server/src/lib/url";
 
 describe("website URL validation", () => {
   const prod = { allowLocalhost: false };
@@ -53,4 +53,18 @@ describe("identifiers and invitation codes", () => {
     expect(normalizeInvitationCode("ff-abcd-efgh-0000-1111")).toBe("ABCDEFGH00001111");
     expect(normalizeInvitationCode("ABCD-EFGH-OOOO-IIII")).toBe("ABCDEFGH00001111");
   });
+});
+
+describe("app identity header", () => {
+  it("maps a valid header to the stored app identity", () => {
+    expect(appIdentity("android", "com.acme.shop")).toBe("app:android:com.acme.shop");
+    expect(parseAppHeader("android:com.acme.shop")).toBe("app:android:com.acme.shop");
+    expect(parseAppHeader("ios:com.Acme.Shop_App")).toBe("app:ios:com.Acme.Shop_App");
+  });
+  it.each([[undefined], [""], ["web:com.acme.shop"], ["android:acme"], ["android:1acme.shop"], ["android:com.acme.shop "], ["https://acme.example"], ["ios:com..acme"]])(
+    "rejects %s",
+    (value) => {
+      expect(parseAppHeader(value)).toBeNull();
+    },
+  );
 });

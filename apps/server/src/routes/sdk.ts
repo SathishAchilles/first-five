@@ -2,21 +2,25 @@
  * SDK-facing endpoints (contract: packages/sdk-contract, docs/integrations/SDK_INTEGRATION.md).
  * Called cross-origin from customer websites; never use cookies. CORS is
  * granted only to origins registered on some project, and each handler then
- * enforces the specific project's allowlist.
+ * enforces the specific project's allowlist. Native apps send no Origin; their
+ * x-firstfive-app identity is checked against the same allowlist instead.
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { END_FLUSH_GRACE_MS, EndRequestSchema, SDK_LIMITS, type EndResponse } from "@firstfive/sdk-contract";
+import { END_FLUSH_GRACE_MS, EndRequestSchema, SDK_APP_HEADER, SDK_LIMITS, type EndResponse } from "@firstfive/sdk-contract";
 import { z } from "zod";
 import type { AppContext } from "../context";
 import { sha256 } from "../lib/crypto";
 import { AppError } from "../lib/errors";
+import { parseAppHeader } from "../lib/url";
 import { scheduleOutboxDispatch } from "../services/maintenance";
 import { endSession, feedbackUrlFor, waitForSequence } from "../services/sessions";
-import { exchangeTicket, finishSetup, getSdkConfig, getSessionState, ingestEvents, isRegisteredOrigin, resolveCredential } from "../services/sdk";
+import { exchangeTicket, finishSetup, getSdkConfig, getSessionState, ingestEvents, isRegisteredOrigin, pairTicket, resolveCredential } from "../services/sdk";
 
 declare module "fastify" {
   interface FastifyRequest {
     sdkAllowedOrigin?: string | null;
+    /** Browser Origin, or the app identity from x-firstfive-app when there is no Origin. */
+    sdkEffectiveOrigin?: string;
   }
 }
 
@@ -34,6 +38,8 @@ export async function sdkRoutes(app: FastifyInstance, ctx: AppContext) {
   app.addHook("onRequest", async (req: FastifyRequest) => {
     const origin = req.headers.origin;
     req.sdkAllowedOrigin = origin && (await registered(origin)) ? origin : null;
+    const appHeader = req.headers[SDK_APP_HEADER];
+    req.sdkEffectiveOrigin = origin ?? parseAppHeader(typeof appHeader === "string" ? appHeader : undefined) ?? undefined;
   });
 
   app.addHook("onSend", async (req: FastifyRequest, reply: FastifyReply) => {
@@ -46,7 +52,7 @@ export async function sdkRoutes(app: FastifyInstance, ctx: AppContext) {
     if (req.sdkAllowedOrigin) {
       reply
         .header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        .header("Access-Control-Allow-Headers", "content-type, authorization, x-firstfive-sdk")
+        .header("Access-Control-Allow-Headers", `content-type, authorization, x-firstfive-sdk, ${SDK_APP_HEADER}`)
         .header("Access-Control-Max-Age", "600");
     }
     return reply.status(204).send();
@@ -60,18 +66,22 @@ export async function sdkRoutes(app: FastifyInstance, ctx: AppContext) {
     async (req, reply) => {
       const q = z.object({ project_id: z.string().regex(/^ffp_[a-z0-9]{8,40}$/), sdk_version: z.string().max(40).optional() }).safeParse(req.query);
       if (!q.success) throw new AppError(400, "invalid_request", "project_id is required.");
-      const { body, allowOrigin } = await getSdkConfig(ctx, q.data.project_id, req.headers.origin, q.data.sdk_version);
-      req.sdkAllowedOrigin = allowOrigin;
+      const { body, allowOrigin } = await getSdkConfig(ctx, q.data.project_id, req.sdkEffectiveOrigin, q.data.sdk_version);
+      // CORS answers browsers only: an app identity is never echoed as an allowed origin.
+      req.sdkAllowedOrigin = req.headers.origin ? allowOrigin : null;
       return reply.header("Cache-Control", "no-store").send(body);
     },
   );
 
   app.post("/api/sdk/exchange", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req) =>
-    exchangeTicket(ctx, req.body, req.headers.origin),
+    exchangeTicket(ctx, req.body, req.sdkEffectiveOrigin),
   );
 
+  // Pairing codes are short, so the per-IP limit is tight; misses also count against the code itself.
+  app.post("/api/sdk/pair", { config: { rateLimit: { max: 5, timeWindow: "1 minute" } } }, async (req) => pairTicket(ctx, req.body, req.sdkEffectiveOrigin));
+
   app.get("/api/sdk/session", { config: { rateLimit: { max: 120, timeWindow: "1 minute", keyGenerator: credentialKey } } }, async (req) => {
-    const r = await resolveCredential(ctx, req.headers.authorization, req.headers.origin);
+    const r = await resolveCredential(ctx, req.headers.authorization, req.sdkEffectiveOrigin);
     return getSessionState(ctx, r);
   });
 
@@ -79,7 +89,7 @@ export async function sdkRoutes(app: FastifyInstance, ctx: AppContext) {
     "/api/sdk/events",
     { bodyLimit: SDK_LIMITS.maxBodyBytes, config: { rateLimit: { max: 120, timeWindow: "1 minute", keyGenerator: credentialKey } } },
     async (req, reply) => {
-      const r = await resolveCredential(ctx, req.headers.authorization, req.headers.origin);
+      const r = await resolveCredential(ctx, req.headers.authorization, req.sdkEffectiveOrigin);
       const result = await ingestEvents(ctx, r, req.body);
       // deliver to PostHog right away instead of waiting for the sweep (free instances sleep)
       if (result.accepted.length) scheduleOutboxDispatch(ctx);
@@ -88,7 +98,7 @@ export async function sdkRoutes(app: FastifyInstance, ctx: AppContext) {
   );
 
   app.post("/api/sdk/session/end", { config: { rateLimit: { max: 20, timeWindow: "1 minute", keyGenerator: credentialKey } } }, async (req): Promise<EndResponse> => {
-    const r = await resolveCredential(ctx, req.headers.authorization, req.headers.origin);
+    const r = await resolveCredential(ctx, req.headers.authorization, req.sdkEffectiveOrigin);
     if (r.credential.mode !== "live" || !r.session) throw new AppError(403, "credential_scope", "Not a live study credential.");
     const { reason, last_client_sequence } = EndRequestSchema.parse(req.body);
     // C3: give in-flight events (e.g. the goal click) a moment to land before finalising
@@ -104,7 +114,7 @@ export async function sdkRoutes(app: FastifyInstance, ctx: AppContext) {
   });
 
   app.post("/api/sdk/setup/finish", async (req) => {
-    const r = await resolveCredential(ctx, req.headers.authorization, req.headers.origin);
+    const r = await resolveCredential(ctx, req.headers.authorization, req.sdkEffectiveOrigin);
     return finishSetup(ctx, r);
   });
 }

@@ -34,6 +34,19 @@ export function normalizeOrigin(input: string, opts: { allowLocalhost: boolean }
   return normalizeWebsiteUrl(input, opts).origin;
 }
 
+/** Identity an app project stores in place of a website origin, e.g. app:android:com.acme.shop. */
+export function appIdentity(platform: "ios" | "android", appId: string): string {
+  return `app:${platform}:${appId}`;
+}
+
+const APP_HEADER = /^(ios|android):([a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+)$/;
+
+/** Parses the x-firstfive-app header (`<ios|android>:<bundle or application id>`) into an app identity, or null. */
+export function parseAppHeader(value: string | undefined): string | null {
+  const m = value ? APP_HEADER.exec(value) : null;
+  return m ? appIdentity(m[1] as "ios" | "android", m[2]!) : null;
+}
+
 /** Strip query/fragment, collapse duplicate slashes, cap length. Never keeps query strings (may hold PII). */
 export function sanitizePath(path: string): string {
   let p = path.split(/[?#]/)[0] ?? "/";

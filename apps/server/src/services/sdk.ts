@@ -7,6 +7,7 @@ import {
   ExchangeRequestSchema,
   PROMPT_EVENTS,
   PROMPT_LIMITS,
+  PairRequestSchema,
   SDK_CONTRACT_REVISION,
   SDK_CONTRACT_VERSION,
   SDK_EVENT_NAMES,
@@ -20,7 +21,7 @@ import {
   type SdkEvent,
   type SessionStateResponse,
 } from "@firstfive/sdk-contract";
-import type { Prisma, Project, SdkCredential, StudySession, StudyVersion } from "@prisma/client";
+import type { Prisma, Project, SdkCredential, SdkTicket, StudySession, StudyVersion } from "@prisma/client";
 import type { AppContext } from "../context";
 import { audit } from "../lib/audit";
 import { randomToken, sha256 } from "../lib/crypto";
@@ -106,6 +107,42 @@ export async function exchangeTicket(ctx: AppContext, raw: unknown, origin: stri
   }
   const t = await ctx.db.sdkTicket.findUnique({ where: { tokenHash: sha256(ticket) } });
   if (!t || t.projectId !== project.id || t.kind === "feedback") throw sdkError(404, "not_found", "Unknown ticket.");
+  return consumeTicket(ctx, project, t, origin, sdk_version);
+}
+
+/** Pairing codes lock their ticket after this many wrong codes for the project. */
+const MAX_PAIRING_FAILURES = 5;
+
+/** An app redeems the pairing code shown on First Five instead of opening the link; same one-time rules as exchange. */
+export async function pairTicket(ctx: AppContext, raw: unknown, origin: string | undefined): Promise<ExchangeResponse> {
+  const parsed = PairRequestSchema.safeParse(raw);
+  if (!parsed.success) throw sdkError(400, "invalid_request", "project_id and an 8-character code are required.");
+  const { project_id, code, sdk_version } = parsed.data;
+  const project = await ctx.db.project.findUnique({ where: { publicId: project_id } });
+  if (!project) throw sdkError(404, "not_found", "Unknown project.");
+  if (!(await projectAllowsOrigin(ctx, project.id, origin))) {
+    await recordIssue(ctx, project, `A pairing code was entered on ${origin ?? "an unknown origin"}, which isn't registered for this project.`);
+    throw sdkError(403, "origin_not_allowed", "This origin isn't registered for the project.");
+  }
+  const t = await ctx.db.sdkTicket.findFirst({ where: { projectId: project.id, pairingCodeHash: sha256(code.toUpperCase()) } });
+  if (!t || t.kind === "feedback") {
+    // Count the miss against the project's newest open code; enough misses invalidate it.
+    const now = new Date();
+    const open = await ctx.db.sdkTicket.findFirst({
+      where: { projectId: project.id, kind: { in: ["live_launch", "setup_launch"] }, pairingCodeHash: { not: null }, consumedAt: null, expiresAt: { gt: now } },
+      orderBy: { createdAt: "desc" },
+    });
+    if (open) {
+      const counted = await ctx.db.sdkTicket.update({ where: { id: open.id }, data: { pairingFailures: { increment: 1 } } });
+      if (counted.pairingFailures >= MAX_PAIRING_FAILURES) await ctx.db.sdkTicket.update({ where: { id: open.id }, data: { expiresAt: now } });
+    }
+    throw sdkError(404, "not_found", "Unknown code.");
+  }
+  return consumeTicket(ctx, project, t, origin, sdk_version);
+}
+
+/** Consume-once transaction shared by exchange and pair: issues the setup or live credential for a ticket. */
+async function consumeTicket(ctx: AppContext, project: Project, t: SdkTicket, origin: string | undefined, sdk_version: string | undefined): Promise<ExchangeResponse> {
   if (t.consumedAt) throw sdkError(410, "ticket_consumed", "This link has already been used.");
   if (t.expiresAt <= new Date()) throw sdkError(410, "ticket_expired", "This link has expired.");
   if (t.allowedOrigin && t.allowedOrigin !== origin && !(await projectAllowsOrigin(ctx, project.id, origin))) {
@@ -262,6 +299,8 @@ export async function ingestEvents(ctx: AppContext, r: ResolvedCredential, raw: 
   const reject = (event_id: string | null, code: EventRejectionCode, message: string) => rejected.push({ event_id, code, message });
   const seenInBatch = new Set<string>();
   const inBatchDuplicates: string[] = [];
+  const platform = batch.data.platform ?? "web";
+  const wrongPlatform = platform !== r.project.platform;
 
   const config = await ctx.db.projectSdkConfig.findUnique({ where: { projectId: r.project.id } });
   const session = r.session;
@@ -271,6 +310,10 @@ export async function ingestEvents(ctx: AppContext, r: ResolvedCredential, raw: 
   for (const item of batch.data.events) {
     const parsed = SdkEventSchema.safeParse(item);
     const eventId = typeof (item as { event_id?: unknown })?.event_id === "string" ? String((item as { event_id: string }).event_id).slice(0, 64) : null;
+    if (wrongPlatform) {
+      reject(eventId, "wrong_platform", `This project expects platform "${r.project.platform}", but the batch says "${platform}".`);
+      continue;
+    }
     if (!parsed.success) {
       reject(eventId, "invalid_schema", parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ").slice(0, 300));
       continue;
@@ -401,6 +444,8 @@ export async function ingestEvents(ctx: AppContext, r: ResolvedCredential, raw: 
           }
         : {}),
     } as Prisma.InputJsonValue,
+    platform,
+    appVersion: batch.data.app_version?.slice(0, 40) ?? null,
     purgeAfter,
   }));
 
@@ -455,6 +500,25 @@ export async function ingestEvents(ctx: AppContext, r: ResolvedCredential, raw: 
           await tx.studySession.update({
             where: { id: session.id },
             data: { dataQualityFlags: { set: [...new Set([...currentSession.dataQualityFlags, "late_goal_event"])] } },
+          });
+        }
+      }
+      // Offline devices can deliver in-window events after the grace period: keep them, but flag the attempt.
+      const deadline = currentSession.deadlineAt.getTime();
+      const late = now.getTime() > deadline + DEADLINE_GRACE_MS ? accepted.filter((a) => a.timestamp.getTime() <= deadline) : [];
+      if (late.length > 0) {
+        const flags = (await tx.studySession.findUniqueOrThrow({ where: { id: session.id }, select: { dataQualityFlags: true } })).dataQualityFlags;
+        if (!flags.includes("late_delivery")) {
+          await tx.studySession.update({ where: { id: session.id }, data: { dataQualityFlags: { set: [...new Set([...flags, "late_delivery"])] } } });
+        }
+        const lateGoal = late
+          .filter((a) => goalMatches(a, session.studyVersion))
+          .sort((a, b) => a.raw.client_sequence - b.raw.client_sequence || a.timestamp.getTime() - b.timestamp.getTime())[0];
+        if (lateGoal) {
+          await tx.criticalEventReceipt.upsert({
+            where: { studySessionId_kind: { studySessionId: session.id, kind: "late_goal" } },
+            create: { studySessionId: session.id, kind: "late_goal", eventId: lateGoal.raw.event_id, occurredAt: lateGoal.timestamp, verified: false },
+            update: {},
           });
         }
       }

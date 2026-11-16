@@ -46,6 +46,9 @@ Run analysis ──▶ evidence ──▶ map × N attempts ──▶ reduce ─
 
 - **Durable steps.** Each step is a row in `analysis_steps` with a status, lease, output, model, token usage and attempt count. A restart or free-plan sleep loses no finished work. The maintenance sweep, or simply opening the report page, resumes the run from the first unfinished step.
 - **evidence.** This is the sanitized package from `services/evidence.ts`: pseudonymous IDs, routes, safe element labels, named custom events with filtered properties (see §5) and the participants' answers.
+  - `study.platform` is `web`, `ios` or `android`, from the project. On app studies `route` holds a screen route (the key name is kept so step schemas and the eval stay unchanged).
+  - Attempts flagged `late_delivery` carry it in `data_quality_flag`, and each event that reached the server after the deadline grace has `late_delivery: true`.
+  - **Platform clause.** For `ios` and `android`, `platformClause()` in `ux-director/prompts.ts` appends this to the map, reduce and both scorer system prompts: "This is an <iOS|Android> app. `route` is a screen route, not a URL. Name screens and element identifiers. Don't suggest browser or URL changes. Treat attempts flagged late_delivery as connectivity issues, not usability failures." Website prompts and the rubric text are unchanged, and packages stored before this field existed are treated as `web`.
 - **map.** One call per attempt. Its output is validated against that attempt's own events and answers before the step is marked done. The first call runs alone so it writes the prompt cache for the study prefix; the rest read from it.
 - **reduce.** Groups the per-attempt findings into aggregate findings. Each one carries an expectation gap, a recommendation, a retest measure and a coding-assistant prompt. Reduce never sees raw events.
 - **verify.** Runs `validateResearchOutput` (`services/research-output.ts`), which hard-fails on:

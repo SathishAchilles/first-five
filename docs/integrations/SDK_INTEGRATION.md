@@ -305,3 +305,15 @@ Deadlines are reconciled by the server every minute and on demand before every r
 4. Create and launch a test; open the test link in a private window; consent; complete the task; confirm the session shows **Completed** with a goal-verified event, and the feedback page loads.
 5. Repeat with "I'm stuck", with a reload mid-task, and with the tab closed until the deadline.
 6. Record results in `INTEGRATION_CHECKLIST.md`. Only then mark the SDK as connected.
+
+## 13. Contract v1.1 (apps)
+
+Contract v1.1 is additive: `contract_version` stays `1`, and `GET /api/sdk/config` now also returns `"contract_revision": 2` so SDKs can feature-detect. **Web clients need no change:** a batch without `platform` is treated as `web`, and browsers keep sending `Origin`. The app side is described in [`MOBILE_SDK_INTEGRATION.md`](MOBILE_SDK_INTEGRATION.md).
+
+| Addition | Detail |
+|---|---|
+| Batch fields | `POST /api/sdk/events` accepts optional `"platform": "web" \| "ios" \| "android"` (default `web`) and `"app_version"` (≤ 40 characters). Both are stored on each event. |
+| Header | `x-firstfive-app: <ios\|android>:<bundle or application ID>` (`SDK_APP_HEADER`). Used in place of `Origin` when there is none, and checked against the same allowlist. It is in the CORS allowed headers, though native requests don't use CORS. |
+| Endpoint | `POST /api/sdk/pair` (`SDK_ENDPOINTS.pair`) with `{ "project_id", "code", "sdk_version"? }`, where `code` is 8 Crockford base32 characters. Returns `ExchangeResponse`; consumes the same ticket as the link. 5 requests per minute per IP; 5 wrong codes invalidate the project's newest open code. |
+| Rejection code | `wrong_platform`: the batch's `platform` doesn't match the project (an app credential sending `web`, or the reverse). Every event in the batch is rejected. |
+| Data-quality flag | `late_delivery`: an event timestamped before the deadline reached the server after the deadline grace (typically a device that was offline). It is stored but can't verify the goal; a late goal event also records a `late_goal` receipt with `verified: false`. Applies to every platform. |

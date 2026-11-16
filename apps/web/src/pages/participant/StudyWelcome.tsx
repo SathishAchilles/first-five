@@ -122,6 +122,8 @@ export function StudyWelcomePage() {
           <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-soft">
             <li>The pages you visit and the buttons and links you click on {s.websiteName}, only while you're doing this task.</li>
             <li>We never record what you type into fields, passwords or payment details.</li>
+            <li>During the task, a short question may appear asking what you were expecting. Answering is optional.</li>
+            <li>Voice notes are optional: we only record your voice if you start a note yourself, and never your screen.</li>
             <li>Afterwards we'll ask three short questions. You can skip any of them.</li>
             <li>You're identified only as an anonymous participant number. You can withdraw at any time.</li>
             <li>The person who invited you sees your session. First Five staff may also view it to support them and check report quality.</li>

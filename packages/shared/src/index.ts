@@ -134,7 +134,7 @@ export const StudyUpdateSchema = StudyDraftSchema.omit({ projectId: true }).part
 
 // ───────────────────────────── Participants ─────────────────────────────
 
-export const CONSENT_TEXT_VERSION = "2026-11-13.v2";
+export const CONSENT_TEXT_VERSION = "2026-11-16.v3";
 
 export const StartAttemptSchema = z.object({ consent: z.literal(true) });
 

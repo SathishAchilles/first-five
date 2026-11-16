@@ -202,6 +202,13 @@ enum IntegrationStatus {
   connection_issue
 }
 
+// What the project tests: a website, or a native/cross-platform app.
+enum Platform {
+  web
+  ios
+  android
+}
+
 model Project {
   id                String            @id @default(uuid()) @db.Uuid
   ownerId           String            @db.Uuid
@@ -211,6 +218,8 @@ model Project {
   websiteUrl        String
   canonicalOrigin   String
   integrationStatus IntegrationStatus @default(setup_not_started)
+  // App projects keep their launch link in websiteUrl and their app identity (app:<platform>:<id>) in canonicalOrigin.
+  platform          Platform          @default(web)
   lastSdkVersion    String?
   lastConfigPingAt  DateTime?
   lastActivityAt    DateTime?
@@ -223,6 +232,7 @@ model Project {
   owner              User                    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   origins            ProjectOrigin[]
   sdkConfig          ProjectSdkConfig?
+  app                ProjectApp?
   discoveredPages    DiscoveredPage[]
   discoveredElements DiscoveredElement[]
   discoveredEvents   DiscoveredCustomEvent[]
@@ -247,6 +257,24 @@ model ProjectOrigin {
 
   @@unique([projectId, origin])
   @@map("project_origins")
+}
+
+// App settings that aren't part of the identity check (iOS and Android projects only).
+model ProjectApp {
+  id                  String   @id @default(uuid()) @db.Uuid
+  projectId           String   @unique @db.Uuid
+  platform            Platform
+  appId               String
+  launchLinkBase      String?
+  customScheme        String?
+  installInstructions String?
+  installUrl          String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("project_apps")
 }
 
 model ProjectSdkConfig {
@@ -294,16 +322,19 @@ enum SdkTicketKind {
 
 // One-time, short-lived handoff tickets (cross-domain launch + feedback return).
 model SdkTicket {
-  id             String        @id @default(uuid()) @db.Uuid
-  kind           SdkTicketKind
-  tokenHash      String        @unique
-  projectId      String        @db.Uuid
-  setupSessionId String?       @db.Uuid
-  studySessionId String?       @db.Uuid
-  allowedOrigin  String?
-  expiresAt      DateTime
-  consumedAt     DateTime?
-  createdAt      DateTime      @default(now())
+  id              String        @id @default(uuid()) @db.Uuid
+  kind            SdkTicketKind
+  tokenHash       String        @unique
+  projectId       String        @db.Uuid
+  setupSessionId  String?       @db.Uuid
+  studySessionId  String?       @db.Uuid
+  allowedOrigin   String?
+  expiresAt       DateTime
+  consumedAt      DateTime?
+  // App projects: SHA-256 of the 8-character pairing code issued for this ticket.
+  pairingCodeHash String?       @unique
+  pairingFailures Int           @default(0)
+  createdAt       DateTime      @default(now())
 
   project      Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
   studySession StudySession? @relation(fields: [studySessionId], references: [id], onDelete: Cascade)
@@ -564,6 +595,8 @@ model EventRecord {
   elementType     String?
   elementLabel    String?
   properties      Json?
+  platform        Platform @default(web)
+  appVersion      String?
   purgeAfter      DateTime
 
   project      Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)

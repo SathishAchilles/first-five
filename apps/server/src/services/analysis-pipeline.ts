@@ -35,7 +35,7 @@ import {
   type ReduceOutput,
 } from "../ux-director/schemas";
 import type { EvidencePackage, EvidenceSession } from "../ux-director/types";
-import { scopeFromPackage, type BuiltEvidence } from "./evidence";
+import { IN_TASK_SLOT, scopeFromPackage, type BuiltEvidence } from "./evidence";
 import { validateResearchOutput, type ResearchOutput } from "./research-output";
 
 const LEASE_MS = 5 * 60_000;
@@ -577,8 +577,14 @@ async function finalizeStep(ctx: AppContext, step: AnalysisStep): Promise<StepRe
   if (!verify?.validated || !scoring) throw new StepError("Earlier steps have no output to finalize.", false);
   const output = verify.validated;
   const internal = (ids: string[]) => ids.map((id) => sessionIdByPublicId[id]).filter((x): x is string => Boolean(x));
-  const answerText = new Map<string, { sessionId: string; text: string }>();
-  for (const s of pkg.sessions) for (const r of s.feedback) if (r.answer_text) answerText.set(r.response_id, { sessionId: sessionIdByPublicId[s.session_id]!, text: r.answer_text });
+  const answerText = new Map<string, { sessionId: string; text: string; step?: string }>();
+  for (const s of pkg.sessions) {
+    for (const r of s.feedback) {
+      if (!r.answer_text) continue;
+      const step = r.slot === IN_TASK_SLOT ? inTaskStep(r.route ?? null, r.intended_step ?? null) : undefined;
+      answerText.set(r.response_id, { sessionId: sessionIdByPublicId[s.session_id]!, text: r.answer_text, ...(step ? { step } : {}) });
+    }
+  }
 
   const kept = scoring.findings.filter((s) => s.kept);
   const droppedFindings = scoring.findings.length - kept.length;
@@ -594,8 +600,8 @@ async function finalizeStep(ctx: AppContext, step: AnalysisStep): Promise<StepRe
         const advice = s.recommendation?.kept ?? false;
         const quotes = (f.feedback_response_ids ?? [])
           .map((id) => ({ id, a: answerText.get(id) }))
-          .filter((q): q is { id: string; a: { sessionId: string; text: string } } => Boolean(q.a))
-          .map((q) => ({ sessionId: q.a.sessionId, responseId: q.id, text: q.a.text }));
+          .filter((q): q is { id: string; a: { sessionId: string; text: string; step?: string } } => Boolean(q.a))
+          .map((q) => ({ sessionId: q.a.sessionId, responseId: q.id, text: q.a.text, ...(q.a.step ? { step: q.a.step } : {}) }));
         const gap = f.expectation_gap;
         const interpretation = [gap ? `Intended: ${gap.intended}` : null, gap ? `Reported: ${gap.reported}` : null, f.strength_rationale ?? null].filter(Boolean).join("\n");
         return {
@@ -642,6 +648,12 @@ async function finalizeStep(ctx: AppContext, step: AnalysisStep): Promise<StepRe
     });
   });
   return { output: { kept: kept.length, droppedFindings, droppedRecommendations } };
+}
+
+/** Where an in-task answer was given, for the quote next to the finding: "/blog (intended step: Pricing)". */
+function inTaskStep(route: string | null, intended: string | null): string | undefined {
+  if (route && intended && route !== intended) return `${route} (intended step: ${intended})`;
+  return route ?? intended ?? undefined;
 }
 
 const EXECUTORS = {

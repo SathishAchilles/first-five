@@ -7,12 +7,25 @@
 import type { StudyMetrics } from "@firstfive/shared";
 import type { AppContext } from "../context";
 import { safeCustomProps, type EvidenceEvent, type EvidencePackage } from "../ux-director/types";
+import { IN_TASK_QUESTION, inTaskAnswers, intendedSteps, stepLabel } from "./prompts";
 import type { EvidenceScope } from "./research-output";
-import { orderEvents } from "./timeline";
+import { orderEvents, promptOf } from "./timeline";
 
 export const MAX_SESSIONS = 25;
 export const MAX_EVENTS_PER_SESSION = 100;
-const BEHAVIOR_EVENTS = new Set(["ff_page_viewed", "ff_element_clicked", "ff_form_submitted", "ff_custom_event", "ff_client_error"]);
+const BEHAVIOR_EVENTS = new Set([
+  "ff_page_viewed",
+  "ff_element_clicked",
+  "ff_form_submitted",
+  "ff_custom_event",
+  "ff_client_error",
+  // In-task questions that were shown or dismissed; answers travel as feedback.
+  "ff_prompt_shown",
+  "ff_prompt_dismissed",
+]);
+
+/** Feedback slot of answers given on the in-task question card. */
+export const IN_TASK_SLOT = "in_task";
 
 export interface BuiltEvidence {
   pkg: EvidencePackage;
@@ -53,13 +66,16 @@ export async function buildEvidence(
     answerTextByResponse: new Map(),
   };
   const sessionIdByPublicId = new Map<string, string>();
+  const steps = intendedSteps(version);
 
   const pkgSessions = sessions.map((s) => {
     const events = orderEvents(s.events.filter((e) => BEHAVIOR_EVENTS.has(e.eventName))).slice(0, MAX_EVENTS_PER_SESSION);
+    const inTask = inTaskAnswers(s.events);
     scope.sessionPublicIds.add(s.publicId);
     scope.eventIdsBySession.set(s.publicId, new Set(events.map((e) => e.eventId)));
-    scope.responseIdsBySession.set(s.publicId, new Set(s.responses.map((r) => r.id)));
+    scope.responseIdsBySession.set(s.publicId, new Set([...s.responses.map((r) => r.id), ...inTask.map((a) => a.eventId)]));
     for (const r of s.responses) if (r.text) scope.answerTextByResponse!.set(r.id, r.text);
+    for (const a of inTask) scope.answerTextByResponse!.set(a.eventId, a.prompt.answer);
     sessionIdByPublicId.set(s.publicId, s.id);
     const end = s.goalVerifiedAt ?? s.finalizedAt;
     return {
@@ -78,21 +94,35 @@ export async function buildEvidence(
           element_label: e.elementLabel,
           t_ms: Math.max(0, e.clientTimestamp.getTime() - s.startedAt.getTime()),
         };
+        const prompt = promptOf(e);
+        if (prompt) return { ...base, trigger: prompt.trigger };
         if (e.eventName !== "ff_custom_event") return base;
         const props = (e.properties ?? {}) as Record<string, unknown>;
         const name = typeof props.custom_event_name === "string" ? props.custom_event_name : null;
         const kept = safeCustomProps(props);
         return { ...base, ...(name ? { custom_event: name } : {}), ...(Object.keys(kept).length ? { props: kept } : {}) };
       }),
-      feedback: [...s.responses]
-        .sort((a, b) => a.question.position - b.question.position)
-        .map((r) => ({
-          response_id: r.id,
-          slot: `Q${r.question.position}`,
-          displayed_question: r.question.text,
-          answer_text: r.text,
-          choice: r.choice,
+      feedback: [
+        ...inTask.map((a) => ({
+          response_id: a.eventId,
+          slot: IN_TASK_SLOT,
+          displayed_question: IN_TASK_QUESTION,
+          answer_text: a.prompt.answer,
+          choice: null,
+          route: a.pagePath,
+          intended_step: stepLabel(steps, a.prompt.stepIndex),
+          trigger: a.prompt.trigger,
         })),
+        ...[...s.responses]
+          .sort((a, b) => a.question.position - b.question.position)
+          .map((r) => ({
+            response_id: r.id,
+            slot: `Q${r.question.position}`,
+            displayed_question: r.question.text,
+            answer_text: r.text,
+            choice: r.choice,
+          })),
+      ],
     };
   });
 

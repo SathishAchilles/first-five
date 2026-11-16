@@ -319,7 +319,8 @@ export interface FindingDto {
   id: string;
   title: string;
   observed: string;
-  quotes: { sessionId: string; responseId: string; text: string }[];
+  /** `step` is set on answers given during the task: where the tester was when they answered. */
+  quotes: { sessionId: string; responseId: string; text: string; step?: string }[];
   interpretation: string | null;
   evidenceStrength: "inconclusive" | "limited" | "supported";
   suggestion: string | null;

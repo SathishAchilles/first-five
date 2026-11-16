@@ -502,7 +502,7 @@ export async function getPublishedReport(ctx: AppContext, shareToken: string) {
     findings: detail.findings.map((f) => ({
       title: f.title,
       observed: f.observed,
-      quotes: f.quotes.map((q) => ({ text: q.text })),
+      quotes: f.quotes.map((q) => ({ text: q.text, ...(q.step ? { step: q.step } : {}) })),
       interpretation: f.interpretation,
       evidenceStrength: f.evidenceStrength,
       suggestion: f.suggestion,

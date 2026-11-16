@@ -15,6 +15,8 @@ export interface EvidenceEvent {
   custom_event?: string;
   /** Present on ff_custom_event: filtered, non-sensitive properties (design D6). */
   props?: Record<string, string | number | boolean>;
+  /** Present on ff_prompt_shown / ff_prompt_dismissed: what made the in-task question appear. */
+  trigger?: string;
 }
 
 export interface EvidenceSession {
@@ -24,7 +26,20 @@ export interface EvidenceSession {
   duration_s: number | null;
   data_quality_flag: string | null;
   events: EvidenceEvent[];
-  feedback: { response_id: string; slot: string; displayed_question: string; answer_text: string | null; choice: string | null }[];
+  /**
+   * After-task answers (slot Q1–Q3) and answers given on the in-task question card
+   * (slot "in_task", with the route and intended step where it was asked).
+   */
+  feedback: {
+    response_id: string;
+    slot: string;
+    displayed_question: string;
+    answer_text: string | null;
+    choice: string | null;
+    route?: string | null;
+    intended_step?: string | null;
+    trigger?: string;
+  }[];
 }
 
 export interface EvidencePackage {

@@ -120,7 +120,7 @@ export function ReportDetailPage({ apiPath, readOnly = false, backTo, sessionLin
                 index={i}
                 f={{
                   ...f,
-                  quotes: f.quotes.map((qq) => ({ text: qq.text, who: f.supportingSessions.concat(f.counterSessions).find((s) => s.id === qq.sessionId)?.label })),
+                  quotes: f.quotes.map((qq) => ({ text: qq.text, step: qq.step, who: f.supportingSessions.concat(f.counterSessions).find((s) => s.id === qq.sessionId)?.label })),
                   counterCount: f.counterSessions.length,
                   footer: (
                     <div className="flex flex-wrap items-center justify-between gap-3">

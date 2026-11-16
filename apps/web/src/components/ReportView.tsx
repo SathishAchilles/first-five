@@ -7,7 +7,8 @@ import { Card, Pill } from "./ui";
 export interface ViewFinding {
   title: string;
   observed: string;
-  quotes: { text: string; who?: string }[];
+  /** `step`: where an answer given during the task was asked. */
+  quotes: { text: string; who?: string; step?: string }[];
   interpretation: string | null;
   evidenceStrength: "inconclusive" | "limited" | "supported";
   suggestion: string | null;
@@ -68,6 +69,7 @@ export function FindingCard({ f, index }: { f: ViewFinding; index?: number }) {
               {f.quotes.map((q, i) => (
                 <li key={i} className="border-l-2 border-accent/40 pl-3 italic">
                   “{q.text}”{q.who && <span className="ml-1 not-italic text-ink-muted">— {q.who}</span>}
+                  {q.step && <span className="block text-xs not-italic text-ink-muted">Asked during the task on {q.step}</span>}
                 </li>
               ))}
             </ul>

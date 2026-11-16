@@ -11,6 +11,11 @@ export const Q2OutputSchema = z.object({
 });
 export type Q2Output = z.infer<typeof Q2OutputSchema>;
 
+export const PromptAnswersOutputSchema = z.object({
+  steps: z.array(z.object({ step_index: z.number().int(), answers: z.array(z.string()) })),
+});
+export type PromptAnswersOutput = z.infer<typeof PromptAnswersOutputSchema>;
+
 export const MapOutputSchema = z.object({
   observed: z.array(z.string()),
   reported: z.array(z.string()),

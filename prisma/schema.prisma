@@ -413,6 +413,8 @@ model Study {
   // The entitlement whose credit this study consumed at first launch.
   creditGrantId    String?     @db.Uuid
   currentVersion   Int         @default(1)
+  // Builder setting: ask testers short questions during the task.
+  promptsEnabled   Boolean     @default(true)
   expiresAt        DateTime?
   launchedAt       DateTime?
   closedAt         DateTime?
@@ -447,6 +449,8 @@ model StudyVersion {
   timeLimitSeconds Int       @default(300)
   milestones       Json      @default("[]")
   repeatPolicy     String    @default("flag_repeats")
+  // One-tap answers for in-task questions, generated at launch: [{ step_index, answers }]. Null until generated.
+  promptAnswers    Json?
   publishedAt      DateTime?
   createdAt        DateTime  @default(now())
 

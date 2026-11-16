@@ -99,8 +99,10 @@ The request `Origin` must be one of the project's registered origins.
 `200` (live)
 ```json
 { "credential": "…", "mode": "live", "expires_at": "…", "project_id": "ffp_…",
-  "study": { "study_id": "ffs_…", "session_id": "ffx_…", "task": "Create an account and reach the dashboard.", "deadline_at": "…", "goal_type": "page_reached" } }
+  "study": { "study_id": "ffs_…", "session_id": "ffx_…", "task": "Create an account and reach the dashboard.", "deadline_at": "…", "goal_type": "page_reached",
+             "intended_steps": [ … ], "prompts": { … } } }
 ```
+`intended_steps` and `prompts` drive in-task questions (§6.1).
 Errors: `400 invalid_request`, `403 origin_not_allowed`, `404 not_found`, `410 ticket_consumed | ticket_expired | session_expired`, `429 rate_limited`.
 
 The live credential stays valid until `deadline_at + 10 min` so the SDK can flush and end; it is revoked when the task ends.
@@ -110,6 +112,7 @@ Recovery after reload/navigation, and goal acknowledgement polling.
 ```json
 { "mode": "live", "project_id": "ffp_…", "expires_at": "…",
   "study": { "study_id": "ffs_…", "session_id": "ffx_…", "task": "…", "deadline_at": "…", "goal_type": "page_reached",
+             "intended_steps": [ … ], "prompts": { … },
              "status": "pending", "goal_verified": false, "server_time": "…" } }
 ```
 Use `server_time` to correct the countdown for client clock skew. `status ≠ pending` ⇒ stop observing and offer feedback (call `end` to get the handoff).
@@ -134,7 +137,7 @@ Body ≤ 64 KB (`413 payload_too_large`). Per-credential rate limit 120 requests
 - `goal` / `session_status` are `null` in setup mode.
 - A response is sent only after the PostgreSQL transaction commits.
 
-Rejection codes: `invalid_schema`, `wrong_project`, `wrong_study`, `wrong_session`, `wrong_mode`, `setup_only_event`, `clock_skew`, `after_deadline`, `session_finalized`, `custom_event_not_allowed`.
+Rejection codes: `invalid_schema`, `wrong_project`, `wrong_study`, `wrong_session`, `wrong_mode`, `setup_only_event`, `clock_skew`, `after_deadline`, `session_finalized`, `custom_event_not_allowed`, `prompts_off`, `voice_not_enabled`.
 
 ### 5.5 `POST /api/sdk/session/end` (Bearer, live only)
 ```json
@@ -209,6 +212,31 @@ Unknown fields are rejected (`invalid_schema`).
 | `ff_client_error` | both | Sanitized error type + route |
 | `ff_element_discovered` | **setup only** | DOM scan of available buttons/links (available ≠ clicked) |
 | `ff_goal_reached` | live | **Hint only** — never completes a session |
+| `ff_prompt_shown` | live | In-task question card appeared (§6.1) |
+| `ff_prompt_answered` | live | Tester answered the card (§6.1) |
+| `ff_prompt_dismissed` | live | Tester closed the card without answering (§6.1) |
+
+### 6.1 In-task questions
+
+When the study has them on (`study.prompts.enabled`), the SDK may ask "What were you expecting here?" at a trigger moment. `study.intended_steps` lists the intended path in order (start page, milestones, goal) as `{ step_index, kind: "page" | "element" | "custom_event", page_path?, element_id?, custom_event_name?, label }`. `study.prompts` carries the guardrails and answers:
+
+```json
+{ "enabled": true, "max_per_session": 2, "cooldown_seconds": 60, "stall_seconds": 20, "rage_clicks": 3, "rage_window_ms": 2000,
+  "back_and_forth_returns": 2, "back_and_forth_window_seconds": 30, "voice_enabled": false,
+  "one_tap_answers": [{ "step_index": 1, "answers": ["Comparing plans", "Looking for sign up"] }] }
+```
+
+`one_tap_answers` is generated after launch and may be empty; show a text field then. The three prompt events carry a `prompt` object (required on them, rejected on every other event); `page_path` and `timestamp` say where and when:
+
+| Field | Rule |
+|---|---|
+| `prompt_id` | UUID shared by the shown / answered / dismissed events of one card |
+| `trigger` | `off_path`, `stall`, `rage_click`, `dead_click`, `back_and_forth`, `form_error`, `stuck` |
+| `step_index` | Index into `intended_steps` of the step the tester had reached, or `null` before they started the path |
+| `answer_kind` | `one_tap`, `text` or `voice`; `ff_prompt_answered` only |
+| `answer` | ≤280 characters; `ff_prompt_answered` only |
+
+Prompt events for a study with prompts off are rejected with `prompts_off`; voice answers are rejected with `voice_not_enabled` while `voice_enabled` is false. Fixtures: `packages/sdk-contract/src/fixtures.ts`.
 
 ## 7. Goal verification (server-side)
 

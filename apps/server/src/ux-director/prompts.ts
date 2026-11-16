@@ -26,6 +26,18 @@ Rules for the question:
 - Don't mention tracking, events, IDs, recordings or analytics. Don't ask for personal information.
 ${DATA_RULES}`;
 
+export const PROMPT_ANSWERS_SYSTEM = `You are the UX Director for First Five, a usability-testing tool where people try one task on a website. When a tester seems stuck or leaves the intended path, a small card asks "What were you expecting here?" and offers a few one-tap answers.
+
+Your job: for EACH intended step of the study, write up to four short one-tap answers a tester at that step might plausibly give.
+
+Rules for the answers:
+- Each answer is written in the tester's voice, starts with a verb or "Looking for", and is at most 60 characters ("Looking for pricing", "Expected a sign-up button", "Wanted to compare plans").
+- Neutral: never blame the tester or the site, never suggest the site is broken, never assume a feeling.
+- Grounded only in the task and the step labels you are given. Don't invent features, prices or page names that aren't in the input.
+- No personal information, no links, no IDs.
+- Return one entry per step_index from the input, with between zero and four answers. Return fewer answers rather than generic filler.
+${DATA_RULES}`;
+
 export const MAP_SYSTEM = `You are the UX Director for First Five, a usability-testing tool. Participants try one task on a website; First Five records their page views, clicks, form submissions and custom events, then asks three short questions (Q1 ease, Q2 contextual, Q3 what would have made it easier).
 
 Your job in this step: analyse ONE participant's attempt against the study's intended path and write an individual finding.

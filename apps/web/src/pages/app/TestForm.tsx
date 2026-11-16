@@ -24,6 +24,7 @@ export interface TestFormValues {
   milestones: { label: string; type: GoalType; target: string }[];
   expiresAt: string | null;
   repeatPolicy: "flag_repeats" | "block_repeats";
+  promptsEnabled: boolean;
 }
 
 export function initialValues(study?: StudyDetail, projectId?: string): TestFormValues {
@@ -42,6 +43,7 @@ export function initialValues(study?: StudyDetail, projectId?: string): TestForm
       milestones: v.milestones,
       expiresAt: study.expiresAt,
       repeatPolicy: v.repeatPolicy === "block_repeats" ? "block_repeats" : "flag_repeats",
+      promptsEnabled: study.promptsEnabled,
     };
   }
   return {
@@ -56,6 +58,7 @@ export function initialValues(study?: StudyDetail, projectId?: string): TestForm
     milestones: [],
     expiresAt: null,
     repeatPolicy: "flag_repeats",
+    promptsEnabled: true,
   };
 }
 
@@ -302,6 +305,15 @@ export function TestForm({
             />
           )}
         </Field>
+        <label className="flex items-start gap-3 text-sm">
+          <input type="checkbox" className="mt-1 accent-accent" checked={v.promptsEnabled} onChange={(e) => set("promptsEnabled", e.target.checked)} />
+          <span>
+            <span className="font-medium">Ask testers short questions during the task</span>
+            <span className="mt-0.5 block text-ink-muted">
+              When someone leaves your intended path or seems stuck, we ask “What were you expecting here?” At most twice per tester, and never while they're typing.
+            </span>
+          </span>
+        </label>
       </Card>
 
       <Card>

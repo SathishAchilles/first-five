@@ -1,7 +1,8 @@
 /** Schema-level contract tests for the SDK event format (no SDK involved). */
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { EventBatchRequestSchema, SdkEventSchema } from "../../packages/sdk-contract/src";
+import { EventBatchRequestSchema, PROMPT_DEFAULTS, SdkEventSchema } from "../../packages/sdk-contract/src";
+import { PROMPT_ANSWERED_FIXTURE, PROMPT_DISMISSED_FIXTURE, PROMPT_SHOWN_FIXTURE, STUDY_BLOCK_FIXTURE } from "../../packages/sdk-contract/src/fixtures";
 
 const valid = {
   schema_version: 1,
@@ -43,5 +44,35 @@ describe("SDK event schema v1", () => {
     expect(EventBatchRequestSchema.safeParse({ schema_version: 1, events: [] }).success).toBe(false);
     expect(EventBatchRequestSchema.safeParse({ schema_version: 1, events: Array(51).fill(valid) }).success).toBe(false);
     expect(EventBatchRequestSchema.safeParse({ schema_version: 1, events: Array(50).fill(valid) }).success).toBe(true);
+  });
+});
+
+describe("in-task prompt events", () => {
+  it("accepts the three fixtures", () => {
+    for (const f of [PROMPT_SHOWN_FIXTURE, PROMPT_ANSWERED_FIXTURE, PROMPT_DISMISSED_FIXTURE]) {
+      expect(SdkEventSchema.safeParse(f).success, f.event_name).toBe(true);
+    }
+  });
+  it("requires prompt on prompt events and rejects it elsewhere", () => {
+    const { prompt: _p, ...noPrompt } = PROMPT_SHOWN_FIXTURE;
+    expect(SdkEventSchema.safeParse(noPrompt).success).toBe(false);
+    expect(SdkEventSchema.safeParse({ ...valid, prompt: PROMPT_SHOWN_FIXTURE.prompt }).success).toBe(false);
+  });
+  it("requires an answer only on ff_prompt_answered", () => {
+    const { answer: _a, ...noAnswer } = PROMPT_ANSWERED_FIXTURE.prompt;
+    expect(SdkEventSchema.safeParse({ ...PROMPT_ANSWERED_FIXTURE, prompt: noAnswer }).success).toBe(false);
+    expect(SdkEventSchema.safeParse({ ...PROMPT_SHOWN_FIXTURE, prompt: PROMPT_ANSWERED_FIXTURE.prompt }).success).toBe(false);
+  });
+  it("bounds the answer at 280 characters and checks trigger and kind", () => {
+    const withAnswer = (answer: string) => ({ ...PROMPT_ANSWERED_FIXTURE, prompt: { ...PROMPT_ANSWERED_FIXTURE.prompt, answer_kind: "text", answer } });
+    expect(SdkEventSchema.safeParse(withAnswer("x".repeat(280))).success).toBe(true);
+    expect(SdkEventSchema.safeParse(withAnswer("x".repeat(281))).success).toBe(false);
+    expect(SdkEventSchema.safeParse({ ...PROMPT_SHOWN_FIXTURE, prompt: { ...PROMPT_SHOWN_FIXTURE.prompt, trigger: "boredom" } }).success).toBe(false);
+    expect(SdkEventSchema.safeParse({ ...PROMPT_SHOWN_FIXTURE, prompt: { ...PROMPT_SHOWN_FIXTURE.prompt, step_index: null } }).success).toBe(true);
+    expect(SdkEventSchema.safeParse({ ...PROMPT_SHOWN_FIXTURE, prompt: { ...PROMPT_SHOWN_FIXTURE.prompt, extra: 1 } }).success).toBe(false);
+  });
+  it("ships the documented defaults in the study block fixture", () => {
+    expect(STUDY_BLOCK_FIXTURE.prompts).toMatchObject(PROMPT_DEFAULTS);
+    expect(STUDY_BLOCK_FIXTURE.prompts.one_tap_answers.every((s) => s.answers.length <= 4)).toBe(true);
   });
 });

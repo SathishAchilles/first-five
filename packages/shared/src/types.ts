@@ -156,6 +156,8 @@ export interface LaunchReadiness {
 
 export interface StudyDetail extends StudySummary {
   expiresAt: string | null;
+  /** Ask testers short questions during the task. */
+  promptsEnabled: boolean;
   currentVersion: StudyVersionDto;
   versions: number[];
   shareUrl: string;
@@ -264,6 +266,20 @@ export interface TimelineEvent {
   isGoal: boolean;
   isBacktrack: boolean;
   isRepeat: boolean;
+  /** In-task question events (ff_prompt_shown / _answered / _dismissed); null for other events. */
+  prompt: TimelinePrompt | null;
+}
+
+export interface TimelinePrompt {
+  promptId: string;
+  /** off_path | stall | rage_click | dead_click | back_and_forth | form_error | stuck */
+  trigger: string;
+  stepIndex: number | null;
+  /** Label of the intended step the tester had reached; null before the path started. */
+  stepLabel: string | null;
+  /** one_tap | text | voice; answered events only. */
+  answerKind: string | null;
+  answer: string | null;
 }
 
 export interface FeedbackAnswerDto {

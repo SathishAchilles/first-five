@@ -5,6 +5,8 @@
 import {
   EventBatchRequestSchema,
   ExchangeRequestSchema,
+  PROMPT_EVENTS,
+  PROMPT_LIMITS,
   SDK_CONTRACT_VERSION,
   SDK_EVENT_NAMES,
   SDK_LIMITS,
@@ -22,8 +24,9 @@ import type { AppContext } from "../context";
 import { audit } from "../lib/audit";
 import { randomToken, sha256 } from "../lib/crypto";
 import { AppError } from "../lib/errors";
-import { pathsEqual, sanitizeLabel, sanitizePath } from "../lib/url";
+import { pathsEqual, sanitizeLabel, sanitizeParticipantText, sanitizePath } from "../lib/url";
 import { mapToPostHogEvent } from "../integrations/posthog";
+import { intendedSteps, promptsConfig } from "./prompts";
 import { DEADLINE_GRACE_MS, LIVE_CREDENTIAL_GRACE_MS, reconcileExpired } from "./sessions";
 
 const sdkError = (status: number, code: string, message: string) => new AppError(status, code, message);
@@ -157,6 +160,8 @@ export async function exchangeTicket(ctx: AppContext, raw: unknown, origin: stri
       task: session.studyVersion.task,
       deadline_at: session.deadlineAt.toISOString(),
       goal_type: session.studyVersion.goalType,
+      intended_steps: intendedSteps(session.studyVersion),
+      prompts: promptsConfig(session.study, session.studyVersion),
     },
   };
 }
@@ -166,7 +171,7 @@ export async function exchangeTicket(ctx: AppContext, raw: unknown, origin: stri
 export interface ResolvedCredential {
   credential: SdkCredential;
   project: Project;
-  session: (StudySession & { studyVersion: StudyVersion; study: { publicId: string; projectId: string } }) | null;
+  session: (StudySession & { studyVersion: StudyVersion; study: { publicId: string; projectId: string; promptsEnabled: boolean } }) | null;
 }
 
 export async function resolveCredential(ctx: AppContext, authorization: string | undefined, origin: string | undefined): Promise<ResolvedCredential> {
@@ -182,7 +187,7 @@ export async function resolveCredential(ctx: AppContext, authorization: string |
   if (credential.mode === "live") {
     session = await ctx.db.studySession.findUnique({
       where: { id: credential.studySessionId! },
-      include: { studyVersion: true, study: { select: { publicId: true, projectId: true } } },
+      include: { studyVersion: true, study: { select: { publicId: true, projectId: true, promptsEnabled: true } } },
     });
     if (!session) throw sdkError(401, "unauthenticated", "Invalid SDK credential.");
   }
@@ -207,6 +212,8 @@ export async function getSessionState(ctx: AppContext, r: ResolvedCredential): P
       task: r.session!.studyVersion.task,
       deadline_at: s.deadlineAt.toISOString(),
       goal_type: r.session!.studyVersion.goalType,
+      intended_steps: intendedSteps(r.session!.studyVersion),
+      prompts: promptsConfig(r.session!.study, r.session!.studyVersion),
       status: s.status,
       goal_verified: s.status === "completed" && s.goalVerifiedAt != null,
       server_time: new Date().toISOString(),
@@ -228,6 +235,8 @@ interface NormalizedEvent {
   pagePath: string | null;
   label: string | null;
   timestamp: Date;
+  /** Prompt events only: the tester's answer, cleaned for storage. */
+  answer: string | null;
 }
 
 export function goalMatches(e: NormalizedEvent, v: Pick<StudyVersion, "goalType" | "goalTarget" | "goalPagePath">): boolean {
@@ -278,6 +287,11 @@ export async function ingestEvents(ctx: AppContext, r: ResolvedCredential, raw: 
       reject(e.event_id, "wrong_mode", `Event mode must be "${mode}" for this credential.`);
       continue;
     }
+    const isPrompt = PROMPT_EVENTS.includes(e.event_name);
+    if (mode === "setup" && isPrompt) {
+      reject(e.event_id, "wrong_mode", `${e.event_name} is only accepted during a live task.`);
+      continue;
+    }
     if (mode === "setup" && (e.study_id || e.session_id)) {
       reject(e.event_id, "wrong_mode", "Setup events must not carry study_id or session_id.");
       continue;
@@ -294,6 +308,24 @@ export async function ingestEvents(ctx: AppContext, r: ResolvedCredential, raw: 
       if (e.session_id !== session!.publicId) {
         reject(e.event_id, "wrong_session", "session_id doesn't match the credential.");
         continue;
+      }
+    }
+    let answer: string | null = null;
+    if (isPrompt) {
+      if (!session!.study.promptsEnabled) {
+        reject(e.event_id, "prompts_off", "In-task questions are turned off for this study.");
+        continue;
+      }
+      if (e.prompt!.answer_kind === "voice") {
+        reject(e.event_id, "voice_not_enabled", "Voice answers aren't enabled for this study.");
+        continue;
+      }
+      if (e.event_name === "ff_prompt_answered") {
+        answer = sanitizeParticipantText(e.prompt!.answer, PROMPT_LIMITS.maxAnswerLength);
+        if (!answer) {
+          reject(e.event_id, "invalid_schema", "prompt.answer is empty.");
+          continue;
+        }
       }
     }
     if (e.event_name === "ff_custom_event") {
@@ -333,6 +365,7 @@ export async function ingestEvents(ctx: AppContext, r: ResolvedCredential, raw: 
       pagePath: e.page_path ? sanitizePath(e.page_path) : null,
       label: sanitizeLabel(e.element_label, SDK_LIMITS.maxLabelLength),
       timestamp: ts,
+      answer,
     });
   }
 
@@ -354,6 +387,16 @@ export async function ingestEvents(ctx: AppContext, r: ResolvedCredential, raw: 
     properties: {
       ...(v.raw.properties ?? {}),
       ...(v.raw.custom_event_name ? { custom_event_name: v.raw.custom_event_name } : {}),
+      ...(v.raw.prompt
+        ? {
+            prompt: {
+              prompt_id: v.raw.prompt.prompt_id,
+              trigger: v.raw.prompt.trigger,
+              step_index: v.raw.prompt.step_index,
+              ...(v.answer ? { answer_kind: v.raw.prompt.answer_kind, answer: v.answer } : {}),
+            },
+          }
+        : {}),
     } as Prisma.InputJsonValue,
     purgeAfter,
   }));

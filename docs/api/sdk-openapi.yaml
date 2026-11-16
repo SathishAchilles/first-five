@@ -34,7 +34,7 @@ components:
         event_id: { type: string, format: uuid }
         event_name:
           type: string
-          enum: [ff_page_viewed, ff_element_clicked, ff_form_submitted, ff_custom_event, ff_activity, ff_client_error, ff_element_discovered, ff_goal_reached]
+          enum: [ff_page_viewed, ff_element_clicked, ff_form_submitted, ff_custom_event, ff_activity, ff_client_error, ff_element_discovered, ff_goal_reached, ff_prompt_shown, ff_prompt_answered, ff_prompt_dismissed]
         project_id: { type: string, pattern: "^ffp_[a-z0-9]{8,40}$" }
         study_id: { type: string, pattern: "^ffs_[a-z0-9]{8,40}$", description: "Live mode only" }
         session_id: { type: string, pattern: "^ffx_[a-z0-9]{8,40}$", description: "Live mode only" }
@@ -54,6 +54,17 @@ components:
               - { type: string, maxLength: 120 }
               - { type: number }
               - { type: boolean }
+        prompt:
+          type: object
+          description: Required on ff_prompt_* events, rejected on all others. answer_kind and answer only on ff_prompt_answered.
+          additionalProperties: false
+          required: [prompt_id, trigger, step_index]
+          properties:
+            prompt_id: { type: string, format: uuid }
+            trigger: { type: string, enum: [off_path, stall, rage_click, dead_click, back_and_forth, form_error, stuck] }
+            step_index: { type: integer, minimum: 0, nullable: true }
+            answer_kind: { type: string, enum: [one_tap, text, voice] }
+            answer: { type: string, minLength: 1, maxLength: 280 }
     StudyInfo:
       type: object
       properties:
@@ -62,6 +73,36 @@ components:
         task: { type: string }
         deadline_at: { type: string, format: date-time }
         goal_type: { type: string, enum: [element_clicked, page_reached, custom_event] }
+        intended_steps:
+          type: array
+          items:
+            type: object
+            properties:
+              step_index: { type: integer }
+              kind: { type: string, enum: [page, element, custom_event] }
+              page_path: { type: string }
+              element_id: { type: string }
+              custom_event_name: { type: string }
+              label: { type: string }
+        prompts:
+          type: object
+          properties:
+            enabled: { type: boolean }
+            max_per_session: { type: integer }
+            cooldown_seconds: { type: integer }
+            stall_seconds: { type: integer }
+            rage_clicks: { type: integer }
+            rage_window_ms: { type: integer }
+            back_and_forth_returns: { type: integer }
+            back_and_forth_window_seconds: { type: integer }
+            voice_enabled: { type: boolean }
+            one_tap_answers:
+              type: array
+              items:
+                type: object
+                properties:
+                  step_index: { type: integer }
+                  answers: { type: array, maxItems: 4, items: { type: string } }
 paths:
   /api/sdk/config:
     get:
@@ -156,7 +197,7 @@ paths:
                         event_id: { type: [string, "null"] }
                         code:
                           type: string
-                          enum: [invalid_schema, wrong_project, wrong_study, wrong_session, wrong_mode, setup_only_event, clock_skew, after_deadline, session_finalized, custom_event_not_allowed]
+                          enum: [invalid_schema, wrong_project, wrong_study, wrong_session, wrong_mode, setup_only_event, clock_skew, after_deadline, session_finalized, custom_event_not_allowed, prompts_off, voice_not_enabled]
                         message: { type: string }
                   goal:
                     type: [object, "null"]

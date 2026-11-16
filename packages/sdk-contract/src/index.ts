@@ -56,11 +56,48 @@ export const SDK_EVENT_NAMES = [
   "ff_client_error",
   "ff_element_discovered",
   "ff_goal_reached",
+  "ff_prompt_shown",
+  "ff_prompt_answered",
+  "ff_prompt_dismissed",
 ] as const;
 export type SdkEventName = (typeof SDK_EVENT_NAMES)[number];
 
 /** Events accepted only in setup mode. */
 export const SETUP_ONLY_EVENTS: readonly SdkEventName[] = ["ff_element_discovered"];
+
+// ───────────────────────────── In-task prompts ─────────────────────────────
+
+/** In-task question events: live mode only, and only when the study has prompts on. */
+export const PROMPT_EVENTS: readonly SdkEventName[] = ["ff_prompt_shown", "ff_prompt_answered", "ff_prompt_dismissed"];
+
+/** What made the SDK ask. "stuck" is the tester tapping "I'm stuck". */
+export const PROMPT_TRIGGERS = ["off_path", "stall", "rage_click", "dead_click", "back_and_forth", "form_error", "stuck"] as const;
+export type PromptTrigger = (typeof PROMPT_TRIGGERS)[number];
+
+export const PROMPT_ANSWER_KINDS = ["one_tap", "text", "voice"] as const;
+export type PromptAnswerKind = (typeof PROMPT_ANSWER_KINDS)[number];
+
+export const PROMPT_LIMITS = {
+  maxAnswerLength: 280,
+  maxOneTapAnswers: 4,
+} as const;
+
+/**
+ * Carried by the three prompt events. `step_index` points into
+ * `study.intended_steps` (the step the tester had reached), or null before the
+ * tester started the intended path. The event's page_path and timestamp say
+ * where and when.
+ */
+export const PromptDetailsSchema = z
+  .object({
+    prompt_id: z.string().uuid(),
+    trigger: z.enum(PROMPT_TRIGGERS),
+    step_index: z.number().int().min(0).max(50).nullable(),
+    answer_kind: z.enum(PROMPT_ANSWER_KINDS).optional(),
+    answer: z.string().trim().min(1).max(PROMPT_LIMITS.maxAnswerLength).optional(),
+  })
+  .strict();
+export type PromptDetails = z.infer<typeof PromptDetailsSchema>;
 
 export const SdkModeSchema = z.enum(["setup", "live"]);
 export type SdkMode = z.infer<typeof SdkModeSchema>;
@@ -104,8 +141,25 @@ export const SdkEventSchema = z
     element_label: z.string().max(200).optional(),
     custom_event_name: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/).optional(),
     properties: SafePropertiesSchema.optional(),
+    prompt: PromptDetailsSchema.optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((e, ctx) => {
+    const isPrompt = PROMPT_EVENTS.includes(e.event_name);
+    if (!isPrompt) {
+      if (e.prompt) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["prompt"], message: "prompt is only allowed on prompt events" });
+      return;
+    }
+    if (!e.prompt) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["prompt"], message: `prompt is required for ${e.event_name}` });
+      return;
+    }
+    const answered = e.event_name === "ff_prompt_answered";
+    const hasAnswer = e.prompt.answer_kind !== undefined && e.prompt.answer !== undefined;
+    const anyAnswer = e.prompt.answer_kind !== undefined || e.prompt.answer !== undefined;
+    if (answered && !hasAnswer) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["prompt"], message: "answer_kind and answer are required for ff_prompt_answered" });
+    if (!answered && anyAnswer) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["prompt"], message: "answer_kind and answer are only allowed on ff_prompt_answered" });
+  });
 export type SdkEvent = z.infer<typeof SdkEventSchema>;
 
 export const EventBatchRequestSchema = z
@@ -128,6 +182,10 @@ export const EVENT_REJECTION_CODES = [
   "after_deadline",
   "session_finalized",
   "custom_event_not_allowed",
+  /** Prompt event for a study whose builder turned in-task questions off. */
+  "prompts_off",
+  /** Voice answer while voice notes aren't enabled for the study. */
+  "voice_not_enabled",
 ] as const;
 export type EventRejectionCode = (typeof EVENT_REJECTION_CODES)[number];
 
@@ -156,6 +214,42 @@ export const ExchangeRequestSchema = z
   .strict();
 export type ExchangeRequest = z.infer<typeof ExchangeRequestSchema>;
 
+/** One step of the study's intended path, in order: start page, milestones, goal. */
+export interface IntendedStep {
+  step_index: number;
+  kind: "page" | "element" | "custom_event";
+  page_path?: string;
+  element_id?: string;
+  custom_event_name?: string;
+  label: string;
+}
+
+/** In-task question settings. Thresholds live here so they can be tuned per study without an SDK release. */
+export interface PromptsConfig {
+  enabled: boolean;
+  max_per_session: number;
+  cooldown_seconds: number;
+  stall_seconds: number;
+  rage_clicks: number;
+  rage_window_ms: number;
+  back_and_forth_returns: number;
+  back_and_forth_window_seconds: number;
+  voice_enabled: boolean;
+  /** Up to PROMPT_LIMITS.maxOneTapAnswers per intended step; empty when none were generated. */
+  one_tap_answers: { step_index: number; answers: string[] }[];
+}
+
+export const PROMPT_DEFAULTS = {
+  max_per_session: 2,
+  cooldown_seconds: 60,
+  stall_seconds: 20,
+  rage_clicks: 3,
+  rage_window_ms: 2000,
+  back_and_forth_returns: 2,
+  back_and_forth_window_seconds: 30,
+  voice_enabled: false,
+} as const satisfies Omit<PromptsConfig, "enabled" | "one_tap_answers">;
+
 export interface ExchangeResponse {
   credential: string;
   mode: SdkMode;
@@ -168,6 +262,8 @@ export interface ExchangeResponse {
     task: string;
     deadline_at: string;
     goal_type: "element_clicked" | "page_reached" | "custom_event";
+    intended_steps: IntendedStep[];
+    prompts: PromptsConfig;
   };
   /** Setup mode only. */
   setup?: { setup_session_id: string; expires_at: string };

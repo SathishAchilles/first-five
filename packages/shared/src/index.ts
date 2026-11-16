@@ -122,6 +122,8 @@ export const StudyDraftSchema = z.object({
   milestones: z.array(MilestoneSchema).max(5).default([]),
   expiresAt: z.string().datetime().optional().nullable(),
   repeatPolicy: z.enum(["flag_repeats", "block_repeats"]).default("flag_repeats"),
+  /** Ask testers short questions during the task. */
+  promptsEnabled: z.boolean().default(true),
 });
 export type StudyDraftInput = z.infer<typeof StudyDraftSchema>;
 

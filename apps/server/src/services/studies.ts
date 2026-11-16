@@ -10,6 +10,7 @@ import { pathsEqual } from "../lib/url";
 import { assertCanCreateStudy, assertParticipantLimit, consumeStudyCredit, getEntitlement, hasAvailableCredit } from "./entitlements";
 import { recordConversion } from "./conversions";
 import { getOwnedProject } from "./projects";
+import { generatePromptAnswers } from "./prompts";
 
 type StudyWithProject = Study & { project: Project };
 
@@ -120,6 +121,7 @@ export async function createStudy(ctx: AppContext, userId: string, raw: unknown)
         name: input.name,
         participantLimit: input.participantLimit,
         expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
+        promptsEnabled: input.promptsEnabled,
         versions: {
           create: {
             version: 1,
@@ -187,6 +189,7 @@ export async function updateStudy(ctx: AppContext, userId: string, studyId: stri
         name: input.name ?? undefined,
         participantLimit: input.participantLimit ?? undefined,
         expiresAt: input.expiresAt === undefined ? undefined : input.expiresAt ? new Date(input.expiresAt) : null,
+        promptsEnabled: input.promptsEnabled ?? undefined,
       },
     });
     if (!definitionChanged) return;
@@ -236,11 +239,11 @@ export async function launchStudy(ctx: AppContext, userId: string, studyId: stri
   if (!readiness.canLaunch) {
     throw new AppError(422, "launch_blocked", readiness.blockers[0]?.message ?? "This test isn't ready to launch.");
   }
-  await ctx.db.$transaction(async (tx) => {
+  const launched = await ctx.db.$transaction(async (tx) => {
     // Lock the study row so two concurrent launches can't each consume a credit.
     await tx.$queryRaw`SELECT id FROM studies WHERE id = ${study.id}::uuid FOR UPDATE`;
     const fresh = await tx.study.findUniqueOrThrow({ where: { id: study.id } });
-    if (fresh.status === "active") return;
+    if (fresh.status === "active") return false;
     let creditGrantId = fresh.creditGrantId;
     if (!creditGrantId) {
       // First launch consumes one credit — in this same transaction, so a failed launch consumes nothing.
@@ -252,7 +255,10 @@ export async function launchStudy(ctx: AppContext, userId: string, studyId: stri
     await tx.study.update({ where: { id: study.id }, data: { status: "active", creditGrantId, launchedAt: fresh.launchedAt ?? new Date() } });
     await audit(tx, { actorUserId: userId, actorType: "user", action: "study.launched", resourceType: "study", resourceId: study.id, metadata: { version: version.version } });
     if (!fresh.launchedAt) await recordConversion(tx, ctx.config, "study_launched", { userId });
+    return true;
   });
+  // One-tap answers for in-task questions are written after the response; the launch never waits on the model.
+  if (launched && study.promptsEnabled && version.promptAnswers == null) ctx.defer(generatePromptAnswers(ctx, version.id));
   return getStudyDetail(ctx, userId, study.id);
 }
 
@@ -346,6 +352,7 @@ export async function getStudyDetail(ctx: AppContext, userId: string, studyId: s
   return {
     ...toSummary(ctx, study, count),
     expiresAt: study.expiresAt?.toISOString() ?? null,
+    promptsEnabled: study.promptsEnabled,
     currentVersion: toVersionDto(version),
     versions: versions.map((v) => v.version),
     shareUrl: shareUrl(ctx.config.appUrl, study.publicId),

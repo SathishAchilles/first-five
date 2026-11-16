@@ -2,7 +2,7 @@
  * Deterministic per-attempt behavior analysis from the stored, sanitized event
  * history. Describes what was observed; never infers causes.
  */
-import { pickDisplayDetails, type TimelineEvent } from "@firstfive/shared";
+import { pickDisplayDetails, type TimelineEvent, type TimelinePrompt } from "@firstfive/shared";
 import { pathsEqual } from "../lib/url";
 
 export interface StoredEvent {
@@ -57,7 +57,32 @@ export function orderEvents<T extends StoredEvent>(events: T[]): T[] {
 
 const MEANINGFUL = new Set(["ff_page_viewed", "ff_element_clicked", "ff_form_submitted", "ff_custom_event", "ff_client_error"]);
 
-export function analyzeTimeline(events: StoredEvent[], opts: { startedAt: Date; verifiedGoalEventId: string | null }): TimelineAnalysis {
+export type StoredPrompt = Omit<TimelinePrompt, "stepLabel">;
+
+/** Prompt details stored with in-task question events (properties.prompt); null for every other event. */
+export function promptOf(e: Pick<StoredEvent, "eventName" | "properties">): StoredPrompt | null {
+  if (!e.eventName.startsWith("ff_prompt_")) return null;
+  const p = (e.properties as { prompt?: Record<string, unknown> } | null | undefined)?.prompt;
+  if (!p || typeof p.prompt_id !== "string" || typeof p.trigger !== "string") return null;
+  return {
+    promptId: p.prompt_id,
+    trigger: p.trigger,
+    stepIndex: typeof p.step_index === "number" ? p.step_index : null,
+    answerKind: typeof p.answer_kind === "string" ? p.answer_kind : null,
+    answer: typeof p.answer === "string" ? p.answer : null,
+  };
+}
+
+function timelinePrompt(e: Pick<StoredEvent, "eventName" | "properties">, stepLabels: string[]): TimelinePrompt | null {
+  const p = promptOf(e);
+  return p ? { ...p, stepLabel: p.stepIndex == null ? null : (stepLabels[p.stepIndex] ?? null) } : null;
+}
+
+/** `stepLabels`: labels of the study version's intended steps, used to name the step of prompt events. */
+export function analyzeTimeline(
+  events: StoredEvent[],
+  opts: { startedAt: Date; verifiedGoalEventId: string | null; stepLabels?: string[] },
+): TimelineAnalysis {
   const ordered = orderEvents(events);
   const seenPages: string[] = [];
   const clickedElements = new Set<string>();
@@ -108,6 +133,7 @@ export function analyzeTimeline(events: StoredEvent[], opts: { startedAt: Date; 
       isGoal: opts.verifiedGoalEventId != null && e.eventId === opts.verifiedGoalEventId,
       isBacktrack,
       isRepeat,
+      prompt: timelinePrompt(e, opts.stepLabels ?? []),
     };
   });
 

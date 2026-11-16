@@ -70,6 +70,7 @@ export function promptOf(e: Pick<StoredEvent, "eventName" | "properties">): Stor
     stepIndex: typeof p.step_index === "number" ? p.step_index : null,
     answerKind: typeof p.answer_kind === "string" ? p.answer_kind : null,
     answer: typeof p.answer === "string" ? p.answer : null,
+    suppressedReason: typeof p.suppressed_reason === "string" ? p.suppressed_reason : null,
   };
 }
 

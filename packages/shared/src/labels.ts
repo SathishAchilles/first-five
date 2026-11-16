@@ -54,6 +54,14 @@ export const PROMPT_TRIGGER_LABELS: Record<string, string> = {
   stuck: "Tapped “I'm stuck”",
 };
 
+/** Why a guardrail held an in-task question back. */
+export const PROMPT_SUPPRESSED_REASON_LABELS: Record<string, string> = {
+  max_per_session: "already asked twice",
+  cooldown: "asked too recently",
+  typing: "they were typing",
+  sensitive_field: "they were in a private field",
+};
+
 export const FEEDBACK_STATUS_LABELS = {
   not_prompted: "Not asked yet",
   awaiting: "Waiting for answers",

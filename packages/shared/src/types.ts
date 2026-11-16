@@ -280,6 +280,8 @@ export interface TimelinePrompt {
   /** one_tap | text | voice; answered events only. */
   answerKind: string | null;
   answer: string | null;
+  /** max_per_session | cooldown | typing | sensitive_field; ff_prompt_suppressed only (no card was shown). */
+  suppressedReason: string | null;
 }
 
 /** An answer the tester gave on the in-task question card. */

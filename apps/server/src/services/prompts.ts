@@ -176,8 +176,9 @@ export function firstOffPath(events: StoredEvent[], steps: IntendedStep[]): { st
 }
 
 /**
- * The after-task question anchored to the first in-task question the tester
- * didn't answer (dismissed or ignored): names that step and what they did
+ * The after-task question anchored to the first trigger the tester didn't
+ * answer: a card dismissed or ignored, or a trigger held back by a guardrail
+ * (ff_prompt_suppressed), earliest by time. Names that step and what they did
  * there instead of the next intended step. When no prompt events arrived and
  * `deriveOffPath` is set, the first detour off the intended path is used.
  * Null when every prompt was answered or there is nothing to anchor to.
@@ -192,9 +193,12 @@ export function anchoredQuestion(events: StoredEvent[], steps: IntendedStep[], o
     return text ? { text, eventId: off.eventId } : null;
   }
   const answered = new Set(prompts.filter((e) => e.eventName === "ff_prompt_answered").map((e) => promptOf(e)!.promptId));
-  const shownAt = ordered.findIndex((e) => e.eventName === "ff_prompt_shown" && !answered.has(promptOf(e)!.promptId));
-  if (shownAt === -1) return null;
-  const shown = ordered[shownAt]!;
+  const unanswered = ordered
+    .filter((e) => e.eventName === "ff_prompt_suppressed" || (e.eventName === "ff_prompt_shown" && !answered.has(promptOf(e)!.promptId)))
+    .sort((a, b) => a.clientTimestamp.getTime() - b.clientTimestamp.getTime());
+  if (unanswered.length === 0) return null;
+  const shown = unanswered[0]!;
+  const shownAt = ordered.indexOf(shown);
   const prompt = promptOf(shown)!;
   const step = prompt.stepIndex == null ? undefined : steps[prompt.stepIndex];
   const next = prompt.stepIndex == null ? undefined : steps[prompt.stepIndex + 1];

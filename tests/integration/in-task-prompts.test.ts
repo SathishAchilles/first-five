@@ -109,6 +109,11 @@ const answered = (prompt_id: string, trigger: string, step_index: number | null,
   page_path,
   prompt: { prompt_id, trigger, step_index, answer_kind, answer },
 });
+const suppressed = (prompt_id: string, trigger: string, step_index: number | null, page_path: string, suppressed_reason: string) => ({
+  event_name: "ff_prompt_suppressed",
+  page_path,
+  prompt: { prompt_id, trigger, step_index, suppressed_reason },
+});
 const dismissed = (prompt_id: string, trigger: string, step_index: number | null, page_path: string) => ({ event_name: "ff_prompt_dismissed", page_path, prompt: { prompt_id, trigger, step_index } });
 
 const sessionDetail = async (study: { id: string }, publicId: string) => {
@@ -119,7 +124,7 @@ const sessionDetail = async (study: { id: string }, publicId: string) => {
 beforeAll(async () => {
   h = await createHarness();
   await resetDb(h.db);
-  const b = await signupWithAccess(h, { studyCredits: 10 });
+  const b = await signupWithAccess(h, { studyCredits: 20 });
   builder = b.client;
   project = (await connectedProject(h.app, builder, { pages: ["/", "/pricing", "/blog", "/signup"], elements: [] })).project;
 });
@@ -231,6 +236,21 @@ describe("prompt events", () => {
     expect(d.lastEvent).toMatchObject({ name: "ff_page_viewed", pagePath: "/blog" });
   });
 
+  it("stores a held-back trigger and shows it in the timeline, but not as an answer", async () => {
+    const study = await createStudy("Suppressed");
+    await launch(study);
+    const a = await liveAttempt(study);
+    const p = randomUUID();
+    const res = await a.send([page("/"), page("/pricing"), page("/blog"), suppressed(p, "off_path", 1, "/blog", "typing")]);
+    expect(res.accepted).toHaveLength(4);
+    const stored = await h.db.eventRecord.findFirstOrThrow({ where: { eventName: "ff_prompt_suppressed", studySession: { publicId: a.sessionPublicId } } });
+    expect(stored.properties).toEqual({ prompt: { prompt_id: p, trigger: "off_path", step_index: 1, suppressed_reason: "typing" } });
+    const d = await sessionDetail(study, a.sessionPublicId);
+    const held = d.timeline.find((t: { name: string }) => t.name === "ff_prompt_suppressed");
+    expect(held.prompt).toMatchObject({ trigger: "off_path", stepLabel: "Pricing", suppressedReason: "typing", answer: null });
+    expect(d.inTaskAnswers).toEqual([]);
+  });
+
   it("rejects prompt events in setup mode", async () => {
     const setup = json(await builder.post(`/api/projects/${project.id}/setup-sessions`));
     const ex = json(await sdkExchange(h.app, project.publicId, setup.launchUrl));
@@ -249,9 +269,9 @@ describe("prompt events", () => {
     const a = await liveAttempt(study);
     expect(a.exchange.study.prompts).toMatchObject({ enabled: false, one_tap_answers: [] });
     const p = randomUUID();
-    const res = await a.send([page("/"), shown(p, "stall", 0, "/"), answered(p, "stall", 0, "/", "Looking for pricing")]);
+    const res = await a.send([page("/"), shown(p, "stall", 0, "/"), answered(p, "stall", 0, "/", "Looking for pricing"), suppressed(randomUUID(), "stall", 0, "/", "cooldown")]);
     expect(res.accepted).toHaveLength(1);
-    expect(res.rejected.map((r: { code: string }) => r.code)).toEqual(["prompts_off", "prompts_off"]);
+    expect(res.rejected.map((r: { code: string }) => r.code)).toEqual(["prompts_off", "prompts_off", "prompts_off"]);
     expect(await h.db.agentRun.count({ where: { studyId: study.id, kind: "prompt_answers" } })).toBe(0);
 
     // The builder can switch it back on for later attempts.
@@ -312,6 +332,24 @@ describe("after-task question", () => {
     const tokenB = await b.end("gave_up");
     const qb = json(await new Client(h.app).get(`/api/public/studies/${off.publicId}/feedback`, { "x-ff-feedback": tokenB }));
     expect(qb.questions[1]).toMatchObject({ source: "fallback" });
+  });
+
+  it("anchors to a trigger a guardrail held back", async () => {
+    const study = await createStudy("Held back");
+    await launch(study);
+    const a = await liveAttempt(study);
+    const p = randomUUID();
+    await a.send([
+      page("/"),
+      shown(p, "stall", 0, "/"),
+      answered(p, "stall", 0, "/", "Looking for pricing"),
+      page("/pricing"),
+      page("/blog"),
+      suppressed(randomUUID(), "off_path", 1, "/blog", "max_per_session"),
+    ]);
+    const token = await a.end("gave_up");
+    const qs = json(await new Client(h.app).get(`/api/public/studies/${study.publicId}/feedback`, { "x-ff-feedback": token }));
+    expect(qs.questions[1]).toMatchObject({ source: "anchored", text: "On the Pricing page you went to /blog instead of /signup. What were you looking for?" });
   });
 
   it("keeps the usual question when every prompt was answered", async () => {

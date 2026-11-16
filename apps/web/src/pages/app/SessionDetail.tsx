@@ -60,15 +60,17 @@ export function SessionDetailPage({ apiPath, backTo }: { apiPath?: string; backT
                         ? "border-success bg-success"
                         : e.name === "ff_client_error"
                           ? "border-danger bg-danger-soft"
-                          : e.prompt
-                            ? "border-warning bg-surface"
-                            : "border-accent bg-surface",
+                          : e.name === "ff_prompt_suppressed"
+                            ? "border-line bg-surface"
+                            : e.prompt
+                              ? "border-warning bg-surface"
+                              : "border-accent bg-surface",
                     )}
                     aria-hidden
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2 text-sm">
-                      <span className="font-medium">{describeEvent(e)}</span>
+                      <span className={e.name === "ff_prompt_suppressed" ? "text-ink-muted" : "font-medium"}>{describeEvent(e)}</span>
                       {e.isGoal && (
                         <Pill tone="success">
                           <Flag className="h-3 w-3" aria-hidden /> Goal verified

@@ -394,6 +394,7 @@ export async function ingestEvents(ctx: AppContext, r: ResolvedCredential, raw: 
               trigger: v.raw.prompt.trigger,
               step_index: v.raw.prompt.step_index,
               ...(v.answer ? { answer_kind: v.raw.prompt.answer_kind, answer: v.answer } : {}),
+              ...(v.raw.prompt.suppressed_reason ? { suppressed_reason: v.raw.prompt.suppressed_reason } : {}),
             },
           }
         : {}),

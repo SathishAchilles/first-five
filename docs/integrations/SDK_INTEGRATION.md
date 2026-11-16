@@ -236,7 +236,7 @@ When the study has them on (`study.prompts.enabled`), the SDK may ask "What were
 | `step_index` | Index into `intended_steps` of the step the tester had reached, or `null` before they started the path |
 | `answer_kind` | `one_tap`, `text` or `voice`; `ff_prompt_answered` only |
 | `answer` | ≤280 characters; `ff_prompt_answered` only |
-| `suppressed_reason` | `max_per_session`, `cooldown`, `typing` or `sensitive_field`; required on `ff_prompt_suppressed`, rejected on the others |
+| `suppressed_reason` | `max_per_session`, `cooldown`, `typing`, `sensitive_field` or `panel_busy` (another card or the "End the test?" confirmation is already open); required on `ff_prompt_suppressed`, rejected on the others |
 
 Send `ff_prompt_suppressed` whenever a trigger fires but no card is shown, so the trigger is still recorded. The server treats it like a card left unanswered when it anchors the after-task question.
 

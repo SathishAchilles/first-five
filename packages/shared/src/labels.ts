@@ -60,6 +60,7 @@ export const PROMPT_SUPPRESSED_REASON_LABELS: Record<string, string> = {
   cooldown: "asked too recently",
   typing: "they were typing",
   sensitive_field: "they were in a private field",
+  panel_busy: "another question was open",
 };
 
 export const FEEDBACK_STATUS_LABELS = {

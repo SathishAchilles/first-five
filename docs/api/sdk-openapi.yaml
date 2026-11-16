@@ -65,7 +65,7 @@ components:
             step_index: { type: integer, minimum: 0, nullable: true }
             answer_kind: { type: string, enum: [one_tap, text, voice] }
             answer: { type: string, minLength: 1, maxLength: 280 }
-            suppressed_reason: { type: string, enum: [max_per_session, cooldown, typing, sensitive_field] }
+            suppressed_reason: { type: string, enum: [max_per_session, cooldown, typing, sensitive_field, panel_busy] }
     StudyInfo:
       type: object
       properties:

@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { EventBatchRequestSchema, PROMPT_DEFAULTS, SdkEventSchema } from "../../packages/sdk-contract/src";
-import { PROMPT_ANSWERED_FIXTURE, PROMPT_DISMISSED_FIXTURE, PROMPT_SHOWN_FIXTURE, PROMPT_SUPPRESSED_FIXTURE, STUDY_BLOCK_FIXTURE } from "../../packages/sdk-contract/src/fixtures";
+import { PROMPT_ANSWERED_FIXTURE, PROMPT_DISMISSED_FIXTURE, PROMPT_SHOWN_FIXTURE, PROMPT_SUPPRESSED_FIXTURE, PROMPT_SUPPRESSED_PANEL_BUSY_FIXTURE, STUDY_BLOCK_FIXTURE } from "../../packages/sdk-contract/src/fixtures";
 
 const valid = {
   schema_version: 1,
@@ -48,8 +48,8 @@ describe("SDK event schema v1", () => {
 });
 
 describe("in-task prompt events", () => {
-  it("accepts the four fixtures", () => {
-    for (const f of [PROMPT_SHOWN_FIXTURE, PROMPT_ANSWERED_FIXTURE, PROMPT_DISMISSED_FIXTURE, PROMPT_SUPPRESSED_FIXTURE]) {
+  it("accepts the prompt event fixtures", () => {
+    for (const f of [PROMPT_SHOWN_FIXTURE, PROMPT_ANSWERED_FIXTURE, PROMPT_DISMISSED_FIXTURE, PROMPT_SUPPRESSED_FIXTURE, PROMPT_SUPPRESSED_PANEL_BUSY_FIXTURE]) {
       expect(SdkEventSchema.safeParse(f).success, f.event_name).toBe(true);
     }
   });
@@ -79,7 +79,7 @@ describe("in-task prompt events", () => {
     for (const f of [PROMPT_SHOWN_FIXTURE, PROMPT_ANSWERED_FIXTURE, PROMPT_DISMISSED_FIXTURE]) {
       expect(SdkEventSchema.safeParse({ ...f, prompt: { ...f.prompt, suppressed_reason: "cooldown" } }).success, f.event_name).toBe(false);
     }
-    for (const reason of ["max_per_session", "cooldown", "typing", "sensitive_field"]) {
+    for (const reason of ["max_per_session", "cooldown", "typing", "sensitive_field", "panel_busy"]) {
       expect(SdkEventSchema.safeParse({ ...PROMPT_SUPPRESSED_FIXTURE, prompt: { ...PROMPT_SUPPRESSED_FIXTURE.prompt, suppressed_reason: reason } }).success, reason).toBe(true);
     }
   });

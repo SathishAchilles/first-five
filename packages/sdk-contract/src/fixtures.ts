@@ -88,3 +88,14 @@ export const PROMPT_SUPPRESSED_FIXTURE = {
   page_path: "/blog",
   prompt: { prompt_id: "5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d", trigger: "off_path", step_index: 1, suppressed_reason: "max_per_session" },
 } as const;
+
+/** A stall while the "End the test?" confirmation was open: held back, still recorded. */
+export const PROMPT_SUPPRESSED_PANEL_BUSY_FIXTURE = {
+  ...live,
+  event_id: "6b7c8d9e-0f1a-4b2c-9d3e-4f5a6b7c8d9e",
+  event_name: "ff_prompt_suppressed",
+  client_sequence: 40,
+  timestamp: "2026-10-24T09:04:10Z",
+  page_path: "/pricing",
+  prompt: { prompt_id: "7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f", trigger: "stall", step_index: 1, suppressed_reason: "panel_busy" },
+} as const;

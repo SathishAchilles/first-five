@@ -82,7 +82,7 @@ export const PROMPT_ANSWER_KINDS = ["one_tap", "text", "voice"] as const;
 export type PromptAnswerKind = (typeof PROMPT_ANSWER_KINDS)[number];
 
 /** Why a trigger got no card (ff_prompt_suppressed): a guardrail held the question back. */
-export const PROMPT_SUPPRESSED_REASONS = ["max_per_session", "cooldown", "typing", "sensitive_field"] as const;
+export const PROMPT_SUPPRESSED_REASONS = ["max_per_session", "cooldown", "typing", "sensitive_field", "panel_busy"] as const;
 export type PromptSuppressedReason = (typeof PROMPT_SUPPRESSED_REASONS)[number];
 
 export const PROMPT_LIMITS = {

@@ -1,7 +1,7 @@
 /** Schema-level contract tests for the SDK event format (no SDK involved). */
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { EventBatchRequestSchema, PROMPT_DEFAULTS, SdkEventSchema } from "../../packages/sdk-contract/src";
+import { EventBatchRequestSchema, PROMPT_DEFAULTS, PairRequestSchema, SdkEventSchema } from "../../packages/sdk-contract/src";
 import { PROMPT_ANSWERED_FIXTURE, PROMPT_DISMISSED_FIXTURE, PROMPT_SHOWN_FIXTURE, PROMPT_SUPPRESSED_FIXTURE, PROMPT_SUPPRESSED_PANEL_BUSY_FIXTURE, STUDY_BLOCK_FIXTURE } from "../../packages/sdk-contract/src/fixtures";
 
 const valid = {
@@ -86,5 +86,26 @@ describe("in-task prompt events", () => {
   it("ships the documented defaults in the study block fixture", () => {
     expect(STUDY_BLOCK_FIXTURE.prompts).toMatchObject(PROMPT_DEFAULTS);
     expect(STUDY_BLOCK_FIXTURE.prompts.one_tap_answers.every((s) => s.answers.length <= 4)).toBe(true);
+  });
+});
+
+describe("SDK contract v1.1 additions", () => {
+  it("still accepts a web batch without platform or app_version", () => {
+    const parsed = EventBatchRequestSchema.safeParse({ schema_version: 1, sdk_version: "1.0.0", events: [valid] });
+    expect(parsed.success).toBe(true);
+    expect(parsed.success && parsed.data.platform).toBeUndefined();
+  });
+  it("accepts an app batch and bounds its fields", () => {
+    expect(EventBatchRequestSchema.safeParse({ schema_version: 1, platform: "android", app_version: "2.3.1 (41)", events: [valid] }).success).toBe(true);
+    expect(EventBatchRequestSchema.safeParse({ schema_version: 1, platform: "windows", events: [valid] }).success).toBe(false);
+    expect(EventBatchRequestSchema.safeParse({ schema_version: 1, platform: "ios", app_version: "x".repeat(41), events: [valid] }).success).toBe(false);
+  });
+  it("accepts only 8-character Crockford pairing codes", () => {
+    const base = { project_id: "ffp_abcdefgh12345678" };
+    expect(PairRequestSchema.safeParse({ ...base, code: "7KQ2M9XA" }).success).toBe(true);
+    for (const code of ["7KQ2M9X", "7KQ2M9XAB", "7KQ2M9XI", "7KQ2M9XO", "7KQ2M9XU", "7KQ2M9XL"]) {
+      expect(PairRequestSchema.safeParse({ ...base, code }).success, code).toBe(false);
+    }
+    expect(PairRequestSchema.safeParse({ ...base, code: "7KQ2M9XA", ticket: "x" }).success).toBe(false);
   });
 });

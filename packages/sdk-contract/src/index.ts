@@ -9,6 +9,18 @@ import { z } from "zod";
 
 export const SDK_CONTRACT_VERSION = 1 as const;
 
+// ───────────────────────────── Platforms (contract v1.1) ─────────────────────────────
+
+/** Where the SDK runs. Batches without `platform` are treated as "web". */
+export const SDK_PLATFORMS = ["web", "ios", "android"] as const;
+export type SdkPlatform = (typeof SDK_PLATFORMS)[number];
+
+/** Header a native app sends in place of a browser Origin; value: `<ios|android>:<bundle or application id>`. */
+export const SDK_APP_HEADER = "x-firstfive-app";
+
+/** Additive revision within SDK_CONTRACT_VERSION, reported by /api/sdk/config so SDKs can feature-detect. */
+export const SDK_CONTRACT_REVISION = 2 as const;
+
 /** Header carrying the scoped SDK credential obtained from /api/sdk/exchange. */
 export const SDK_AUTH_HEADER = "authorization"; // value: `Bearer <credential>`
 
@@ -31,6 +43,7 @@ export const SDK_ENDPOINTS = {
   events: { method: "POST", path: "/api/sdk/events" },
   end: { method: "POST", path: "/api/sdk/session/end" },
   setupFinish: { method: "POST", path: "/api/sdk/setup/finish" },
+  pair: { method: "POST", path: "/api/sdk/pair" },
 } as const;
 
 export const SDK_LIMITS = {
@@ -182,10 +195,13 @@ export const EventBatchRequestSchema = z
   .object({
     schema_version: z.literal(1),
     sdk_version: z.string().max(40).optional(),
+    /** Contract v1.1: omitted means "web". */
+    platform: z.enum(SDK_PLATFORMS).optional(),
+    app_version: z.string().max(40).optional(),
     events: z.array(z.unknown()).min(1).max(SDK_LIMITS.maxEventsPerBatch),
   })
   .strict();
-export type EventBatchRequest = { schema_version: 1; sdk_version?: string; events: SdkEvent[] };
+export type EventBatchRequest = { schema_version: 1; sdk_version?: string; platform?: SdkPlatform; app_version?: string; events: SdkEvent[] };
 
 export const EVENT_REJECTION_CODES = [
   "invalid_schema",
@@ -202,6 +218,7 @@ export const EVENT_REJECTION_CODES = [
   "prompts_off",
   /** Voice answer while voice notes aren't enabled for the study. */
   "voice_not_enabled",
+  "wrong_platform",
 ] as const;
 export type EventRejectionCode = (typeof EVENT_REJECTION_CODES)[number];
 
@@ -265,6 +282,15 @@ export const PROMPT_DEFAULTS = {
   back_and_forth_window_seconds: 30,
   voice_enabled: false,
 } as const satisfies Omit<PromptsConfig, "enabled" | "one_tap_answers">;
+/** Contract v1.1: an app redeems the 8-character pairing code shown to the participant instead of a link ticket. Returns ExchangeResponse. */
+export const PairRequestSchema = z
+  .object({
+    project_id: z.string().regex(/^ffp_[a-z0-9]{8,40}$/),
+    code: z.string().regex(/^[0-9A-HJKMNP-TV-Z]{8}$/),
+    sdk_version: z.string().max(40).optional(),
+  })
+  .strict();
+export type PairRequest = z.infer<typeof PairRequestSchema>;
 
 export interface ExchangeResponse {
   credential: string;
@@ -327,6 +353,7 @@ export interface SdkConfigResponse {
   project_id: string;
   status: "active";
   contract_version: typeof SDK_CONTRACT_VERSION;
+  contract_revision: number;
   api_base_url: string;
   allowed_origins: string[];
   event_allowlist: readonly SdkEventName[];

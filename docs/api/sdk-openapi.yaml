@@ -34,7 +34,7 @@ components:
         event_id: { type: string, format: uuid }
         event_name:
           type: string
-          enum: [ff_page_viewed, ff_element_clicked, ff_form_submitted, ff_custom_event, ff_activity, ff_client_error, ff_element_discovered, ff_goal_reached, ff_prompt_shown, ff_prompt_answered, ff_prompt_dismissed]
+          enum: [ff_page_viewed, ff_element_clicked, ff_form_submitted, ff_custom_event, ff_activity, ff_client_error, ff_element_discovered, ff_goal_reached, ff_prompt_shown, ff_prompt_answered, ff_prompt_dismissed, ff_prompt_suppressed]
         project_id: { type: string, pattern: "^ffp_[a-z0-9]{8,40}$" }
         study_id: { type: string, pattern: "^ffs_[a-z0-9]{8,40}$", description: "Live mode only" }
         session_id: { type: string, pattern: "^ffx_[a-z0-9]{8,40}$", description: "Live mode only" }
@@ -56,7 +56,7 @@ components:
               - { type: boolean }
         prompt:
           type: object
-          description: Required on ff_prompt_* events, rejected on all others. answer_kind and answer only on ff_prompt_answered.
+          description: Required on ff_prompt_* events, rejected on all others. answer_kind and answer only on ff_prompt_answered; suppressed_reason required on ff_prompt_suppressed and rejected on the others.
           additionalProperties: false
           required: [prompt_id, trigger, step_index]
           properties:
@@ -65,6 +65,7 @@ components:
             step_index: { type: integer, minimum: 0, nullable: true }
             answer_kind: { type: string, enum: [one_tap, text, voice] }
             answer: { type: string, minLength: 1, maxLength: 280 }
+            suppressed_reason: { type: string, enum: [max_per_session, cooldown, typing, sensitive_field] }
     StudyInfo:
       type: object
       properties:

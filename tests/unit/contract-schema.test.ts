@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { EventBatchRequestSchema, PROMPT_DEFAULTS, SdkEventSchema } from "../../packages/sdk-contract/src";
-import { PROMPT_ANSWERED_FIXTURE, PROMPT_DISMISSED_FIXTURE, PROMPT_SHOWN_FIXTURE, STUDY_BLOCK_FIXTURE } from "../../packages/sdk-contract/src/fixtures";
+import { PROMPT_ANSWERED_FIXTURE, PROMPT_DISMISSED_FIXTURE, PROMPT_SHOWN_FIXTURE, PROMPT_SUPPRESSED_FIXTURE, STUDY_BLOCK_FIXTURE } from "../../packages/sdk-contract/src/fixtures";
 
 const valid = {
   schema_version: 1,
@@ -48,8 +48,8 @@ describe("SDK event schema v1", () => {
 });
 
 describe("in-task prompt events", () => {
-  it("accepts the three fixtures", () => {
-    for (const f of [PROMPT_SHOWN_FIXTURE, PROMPT_ANSWERED_FIXTURE, PROMPT_DISMISSED_FIXTURE]) {
+  it("accepts the four fixtures", () => {
+    for (const f of [PROMPT_SHOWN_FIXTURE, PROMPT_ANSWERED_FIXTURE, PROMPT_DISMISSED_FIXTURE, PROMPT_SUPPRESSED_FIXTURE]) {
       expect(SdkEventSchema.safeParse(f).success, f.event_name).toBe(true);
     }
   });
@@ -70,6 +70,18 @@ describe("in-task prompt events", () => {
     expect(SdkEventSchema.safeParse({ ...PROMPT_SHOWN_FIXTURE, prompt: { ...PROMPT_SHOWN_FIXTURE.prompt, trigger: "boredom" } }).success).toBe(false);
     expect(SdkEventSchema.safeParse({ ...PROMPT_SHOWN_FIXTURE, prompt: { ...PROMPT_SHOWN_FIXTURE.prompt, step_index: null } }).success).toBe(true);
     expect(SdkEventSchema.safeParse({ ...PROMPT_SHOWN_FIXTURE, prompt: { ...PROMPT_SHOWN_FIXTURE.prompt, extra: 1 } }).success).toBe(false);
+  });
+  it("requires suppressed_reason only on ff_prompt_suppressed, without an answer", () => {
+    const { suppressed_reason: _r, ...noReason } = PROMPT_SUPPRESSED_FIXTURE.prompt;
+    expect(SdkEventSchema.safeParse({ ...PROMPT_SUPPRESSED_FIXTURE, prompt: noReason }).success).toBe(false);
+    expect(SdkEventSchema.safeParse({ ...PROMPT_SUPPRESSED_FIXTURE, prompt: { ...PROMPT_SUPPRESSED_FIXTURE.prompt, suppressed_reason: "bored" } }).success).toBe(false);
+    expect(SdkEventSchema.safeParse({ ...PROMPT_SUPPRESSED_FIXTURE, prompt: { ...PROMPT_SUPPRESSED_FIXTURE.prompt, answer_kind: "text", answer: "x" } }).success).toBe(false);
+    for (const f of [PROMPT_SHOWN_FIXTURE, PROMPT_ANSWERED_FIXTURE, PROMPT_DISMISSED_FIXTURE]) {
+      expect(SdkEventSchema.safeParse({ ...f, prompt: { ...f.prompt, suppressed_reason: "cooldown" } }).success, f.event_name).toBe(false);
+    }
+    for (const reason of ["max_per_session", "cooldown", "typing", "sensitive_field"]) {
+      expect(SdkEventSchema.safeParse({ ...PROMPT_SUPPRESSED_FIXTURE, prompt: { ...PROMPT_SUPPRESSED_FIXTURE.prompt, suppressed_reason: reason } }).success, reason).toBe(true);
+    }
   });
   it("ships the documented defaults in the study block fixture", () => {
     expect(STUDY_BLOCK_FIXTURE.prompts).toMatchObject(PROMPT_DEFAULTS);

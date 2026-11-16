@@ -59,6 +59,7 @@ export const SDK_EVENT_NAMES = [
   "ff_prompt_shown",
   "ff_prompt_answered",
   "ff_prompt_dismissed",
+  "ff_prompt_suppressed",
 ] as const;
 export type SdkEventName = (typeof SDK_EVENT_NAMES)[number];
 
@@ -67,8 +68,11 @@ export const SETUP_ONLY_EVENTS: readonly SdkEventName[] = ["ff_element_discovere
 
 // ───────────────────────────── In-task prompts ─────────────────────────────
 
-/** In-task question events: live mode only, and only when the study has prompts on. */
-export const PROMPT_EVENTS: readonly SdkEventName[] = ["ff_prompt_shown", "ff_prompt_answered", "ff_prompt_dismissed"];
+/**
+ * In-task question events: live mode only, and only when the study has prompts on.
+ * ff_prompt_suppressed records a trigger that got no card because a guardrail held it back.
+ */
+export const PROMPT_EVENTS: readonly SdkEventName[] = ["ff_prompt_shown", "ff_prompt_answered", "ff_prompt_dismissed", "ff_prompt_suppressed"];
 
 /** What made the SDK ask. "stuck" is the tester tapping "I'm stuck". */
 export const PROMPT_TRIGGERS = ["off_path", "stall", "rage_click", "dead_click", "back_and_forth", "form_error", "stuck"] as const;
@@ -77,13 +81,17 @@ export type PromptTrigger = (typeof PROMPT_TRIGGERS)[number];
 export const PROMPT_ANSWER_KINDS = ["one_tap", "text", "voice"] as const;
 export type PromptAnswerKind = (typeof PROMPT_ANSWER_KINDS)[number];
 
+/** Why a trigger got no card (ff_prompt_suppressed): a guardrail held the question back. */
+export const PROMPT_SUPPRESSED_REASONS = ["max_per_session", "cooldown", "typing", "sensitive_field"] as const;
+export type PromptSuppressedReason = (typeof PROMPT_SUPPRESSED_REASONS)[number];
+
 export const PROMPT_LIMITS = {
   maxAnswerLength: 280,
   maxOneTapAnswers: 4,
 } as const;
 
 /**
- * Carried by the three prompt events. `step_index` points into
+ * Carried by the four prompt events. `step_index` points into
  * `study.intended_steps` (the step the tester had reached), or null before the
  * tester started the intended path. The event's page_path and timestamp say
  * where and when.
@@ -95,6 +103,7 @@ export const PromptDetailsSchema = z
     step_index: z.number().int().min(0).max(50).nullable(),
     answer_kind: z.enum(PROMPT_ANSWER_KINDS).optional(),
     answer: z.string().trim().min(1).max(PROMPT_LIMITS.maxAnswerLength).optional(),
+    suppressed_reason: z.enum(PROMPT_SUPPRESSED_REASONS).optional(),
   })
   .strict();
 export type PromptDetails = z.infer<typeof PromptDetailsSchema>;
@@ -159,6 +168,13 @@ export const SdkEventSchema = z
     const anyAnswer = e.prompt.answer_kind !== undefined || e.prompt.answer !== undefined;
     if (answered && !hasAnswer) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["prompt"], message: "answer_kind and answer are required for ff_prompt_answered" });
     if (!answered && anyAnswer) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["prompt"], message: "answer_kind and answer are only allowed on ff_prompt_answered" });
+    const suppressed = e.event_name === "ff_prompt_suppressed";
+    if (suppressed && e.prompt.suppressed_reason === undefined) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["prompt"], message: "suppressed_reason is required for ff_prompt_suppressed" });
+    }
+    if (!suppressed && e.prompt.suppressed_reason !== undefined) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["prompt"], message: "suppressed_reason is only allowed on ff_prompt_suppressed" });
+    }
   });
 export type SdkEvent = z.infer<typeof SdkEventSchema>;
 

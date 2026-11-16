@@ -77,3 +77,14 @@ export const PROMPT_DISMISSED_FIXTURE = {
   page_path: "/pricing",
   prompt: { prompt_id: "3e4f5a6b-7c8d-4e9f-8a1b-2c3d4e5f6a7b", trigger: "stall", step_index: 1 },
 } as const;
+
+/** A third trigger after two cards: no card was shown, the trigger is still recorded. */
+export const PROMPT_SUPPRESSED_FIXTURE = {
+  ...live,
+  event_id: "4f5a6b7c-8d9e-4f0a-9b1c-2d3e4f5a6b7c",
+  event_name: "ff_prompt_suppressed",
+  client_sequence: 31,
+  timestamp: "2026-10-24T09:03:30Z",
+  page_path: "/blog",
+  prompt: { prompt_id: "5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d", trigger: "off_path", step_index: 1, suppressed_reason: "max_per_session" },
+} as const;

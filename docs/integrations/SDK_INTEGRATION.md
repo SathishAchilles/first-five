@@ -215,6 +215,7 @@ Unknown fields are rejected (`invalid_schema`).
 | `ff_prompt_shown` | live | In-task question card appeared (§6.1) |
 | `ff_prompt_answered` | live | Tester answered the card (§6.1) |
 | `ff_prompt_dismissed` | live | Tester closed the card without answering (§6.1) |
+| `ff_prompt_suppressed` | live | A trigger fired but a guardrail held the card back (§6.1) |
 
 ### 6.1 In-task questions
 
@@ -226,15 +227,18 @@ When the study has them on (`study.prompts.enabled`), the SDK may ask "What were
   "one_tap_answers": [{ "step_index": 1, "answers": ["Comparing plans", "Looking for sign up"] }] }
 ```
 
-`one_tap_answers` is generated after launch and may be empty; show a text field then. The three prompt events carry a `prompt` object (required on them, rejected on every other event); `page_path` and `timestamp` say where and when:
+`one_tap_answers` is generated after launch and may be empty; show a text field then. The four prompt events carry a `prompt` object (required on them, rejected on every other event); `page_path` and `timestamp` say where and when:
 
 | Field | Rule |
 |---|---|
-| `prompt_id` | UUID shared by the shown / answered / dismissed events of one card |
+| `prompt_id` | UUID shared by the shown / answered / dismissed events of one card; a fresh one for each suppressed trigger |
 | `trigger` | `off_path`, `stall`, `rage_click`, `dead_click`, `back_and_forth`, `form_error`, `stuck` |
 | `step_index` | Index into `intended_steps` of the step the tester had reached, or `null` before they started the path |
 | `answer_kind` | `one_tap`, `text` or `voice`; `ff_prompt_answered` only |
 | `answer` | ≤280 characters; `ff_prompt_answered` only |
+| `suppressed_reason` | `max_per_session`, `cooldown`, `typing` or `sensitive_field`; required on `ff_prompt_suppressed`, rejected on the others |
+
+Send `ff_prompt_suppressed` whenever a trigger fires but no card is shown, so the trigger is still recorded. The server treats it like a card left unanswered when it anchors the after-task question.
 
 Prompt events for a study with prompts off are rejected with `prompts_off`; voice answers are rejected with `voice_not_enabled` while `voice_enabled` is false. Fixtures: `packages/sdk-contract/src/fixtures.ts`.
 

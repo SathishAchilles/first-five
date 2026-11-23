@@ -47,7 +47,8 @@ export class GeminiVoiceTranscriber implements VoiceTranscriber {
         // the tester is waiting on the card: one try, then they type instead
         maxRetries: 0,
       },
-      { mimeType, data: audio.toString("base64") },
+      // Gemini lists audio/webm and audio/ogg, and MP4 audio (Safari) as audio/m4a
+      { mimeType: mimeType === "audio/mp4" ? "audio/m4a" : mimeType, data: audio.toString("base64") },
     );
     return { text: r.output.transcript, model: r.model, usage: r.usage };
   }

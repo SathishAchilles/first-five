@@ -73,6 +73,8 @@ describe("Gemini transcriber", () => {
     const [req, media] = call.mock.calls[0] as unknown as [Record<string, unknown>, unknown];
     expect(req).toMatchObject({ model: "gm", system: VOICE_TRANSCRIPTION_SYSTEM, maxRetries: 0 });
     expect(media).toEqual({ mimeType: "audio/webm", data: Buffer.from("abc").toString("base64") });
+    await t.transcribe(Buffer.from("abc"), "audio/mp4");
+    expect((call.mock.calls[1] as unknown[])[1]).toMatchObject({ mimeType: "audio/m4a" });
   });
 });
 

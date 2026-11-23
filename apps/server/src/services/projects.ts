@@ -10,6 +10,7 @@ import { AppError, badRequest, notFound } from "../lib/errors";
 import { appIdentity, appLaunchUrl, normalizeOrigin, normalizeWebsiteUrl } from "../lib/url";
 import { assertCanCreateProject } from "./entitlements";
 import { recordConversion } from "./conversions";
+import { scheduleVoiceDeletions } from "./voice-notes";
 
 export const SETUP_SESSION_TTL_MS = 30 * 60 * 1000;
 export const SETUP_TICKET_TTL_MS = 10 * 60 * 1000;
@@ -291,5 +292,6 @@ export async function getDiscovery(ctx: AppContext, userId: string, projectId: s
 export async function deleteProject(ctx: AppContext, userId: string, projectId: string) {
   const p = await getOwnedProject(ctx, userId, projectId);
   await ctx.db.project.delete({ where: { id: p.id } });
+  scheduleVoiceDeletions(ctx);
   await audit(ctx.db, { actorUserId: userId, actorType: "user", action: "project.deleted", resourceType: "project", resourceId: p.id });
 }

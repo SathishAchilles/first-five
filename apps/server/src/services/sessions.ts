@@ -18,6 +18,7 @@ import { audit } from "../lib/audit";
 import { publicId, randomCode, randomToken, sha256 } from "../lib/crypto";
 import { AppError, conflict, gone, notFound } from "../lib/errors";
 import { appLaunchUrl } from "../lib/url";
+import { discardSessionVoiceNotes, scheduleVoiceDeletions } from "./voice-notes";
 
 export const LAUNCH_TICKET_TTL_MS = 10 * 60 * 1000;
 export const FEEDBACK_TICKET_TTL_MS = 2 * 60 * 60 * 1000;
@@ -274,11 +275,13 @@ export async function endSession(ctx: AppContext, sessionId: string, reason: End
       // Remove behavioral data and answers collected for this attempt.
       await tx.eventRecord.deleteMany({ where: { studySessionId: s.id } });
       await tx.interviewResponse.deleteMany({ where: { studySessionId: s.id } });
+      await discardSessionVoiceNotes(tx, s.id, now);
       await tx.outboxMessage.deleteMany({ where: { provider: "posthog", dedupeKey: { startsWith: `${s.publicId}:` } } });
       await tx.sdkCredential.updateMany({ where: { studySessionId: s.id, revokedAt: null }, data: { revokedAt: now } });
       await tx.sdkTicket.updateMany({ where: { studySessionId: s.id, consumedAt: null }, data: { consumedAt: now } });
       await audit(tx, { actorType, action: "session.consent_withdrawn", resourceType: "study_session", resourceId: s.id });
     });
+    scheduleVoiceDeletions(ctx);
     return { status: "invalid" as const, finalReason: "consent_withdrawn", feedbackTicket: null };
   }
 

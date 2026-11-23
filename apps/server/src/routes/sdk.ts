@@ -6,7 +6,7 @@
  * x-firstfive-app identity is checked against the same allowlist instead.
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { END_FLUSH_GRACE_MS, EndRequestSchema, SDK_APP_HEADER, SDK_LIMITS, type EndResponse } from "@firstfive/sdk-contract";
+import { END_FLUSH_GRACE_MS, EndRequestSchema, SDK_APP_HEADER, SDK_LIMITS, VOICE_LIMITS, type EndResponse } from "@firstfive/sdk-contract";
 import { z } from "zod";
 import type { AppContext } from "../context";
 import { sha256 } from "../lib/crypto";
@@ -14,13 +14,15 @@ import { AppError } from "../lib/errors";
 import { parseAppHeader } from "../lib/url";
 import { scheduleOutboxDispatch } from "../services/maintenance";
 import { endSession, feedbackUrlFor, waitForSequence } from "../services/sessions";
-import { exchangeTicket, finishSetup, getSdkConfig, getSessionState, ingestEvents, isRegisteredOrigin, pairTicket, resolveCredential } from "../services/sdk";
+import { exchangeTicket, finishSetup, getSdkConfig, getSessionState, ingestEvents, isRegisteredOrigin, pairTicket, resolveCredential, type ResolvedCredential } from "../services/sdk";
+import { assertVoiceAllowed, storeVoiceNote } from "../services/voice-notes";
 
 declare module "fastify" {
   interface FastifyRequest {
     sdkAllowedOrigin?: string | null;
     /** Browser Origin, or the app identity from x-firstfive-app when there is no Origin. */
     sdkEffectiveOrigin?: string;
+    sdkCredential?: ResolvedCredential;
   }
 }
 
@@ -96,6 +98,32 @@ export async function sdkRoutes(app: FastifyInstance, ctx: AppContext) {
       return reply.status(result.rejected.length && !result.accepted.length && !result.duplicates.length ? 422 : 200).send(result);
     },
   );
+
+  // Own scope: only this route accepts a raw audio body.
+  await app.register(async (scoped) => {
+    scoped.addContentTypeParser(/^audio\//, { parseAs: "buffer" }, (_req, body, done) => done(null, body));
+    scoped.post(
+      "/api/sdk/voice-notes",
+      {
+        bodyLimit: VOICE_LIMITS.maxBytes,
+        config: { rateLimit: { max: 6, timeWindow: "1 minute", keyGenerator: credentialKey } },
+        // after the rate limit, before the body is read
+        preParsing: async (req: FastifyRequest) => {
+          req.sdkCredential = await resolveCredential(ctx, req.headers.authorization, req.sdkEffectiveOrigin);
+          assertVoiceAllowed(ctx, req.sdkCredential);
+        },
+      },
+      async (req, reply) => {
+        const r = req.sdkCredential!;
+        assertVoiceAllowed(ctx, r);
+        const q = z.object({ prompt_id: z.string().uuid() }).strict().safeParse(req.query);
+        if (!q.success) throw new AppError(400, "invalid_request", "prompt_id is required.");
+        const result = await storeVoiceNote(ctx, r, { promptId: q.data.prompt_id.toLowerCase(), contentType: req.headers["content-type"], body: req.body });
+        scheduleOutboxDispatch(ctx);
+        return reply.status(201).send(result);
+      },
+    );
+  });
 
   app.post("/api/sdk/session/end", { config: { rateLimit: { max: 20, timeWindow: "1 minute", keyGenerator: credentialKey } } }, async (req): Promise<EndResponse> => {
     const r = await resolveCredential(ctx, req.headers.authorization, req.sdkEffectiveOrigin);

@@ -52,10 +52,16 @@ export function storedOneTapAnswers(json: Prisma.JsonValue | null | undefined): 
   });
 }
 
-export function promptsConfig(study: Pick<Study, "promptsEnabled">, version: Pick<StudyVersion, "promptAnswers">): PromptsConfig {
+/** Voice notes need the flag, storage, transcription and the study's own prompt switch; any one missing keeps them off. */
+export function voiceEnabled(ctx: AppContext, study: Pick<Study, "promptsEnabled">): boolean {
+  return ctx.config.VOICE_NOTES_ENABLED && study.promptsEnabled && ctx.providers.voiceStorage.configured && ctx.providers.voiceTranscriber.configured;
+}
+
+export function promptsConfig(ctx: AppContext, study: Pick<Study, "promptsEnabled">, version: Pick<StudyVersion, "promptAnswers">): PromptsConfig {
   return {
     enabled: study.promptsEnabled,
     ...PROMPT_DEFAULTS,
+    voice_enabled: voiceEnabled(ctx, study),
     one_tap_answers: study.promptsEnabled ? storedOneTapAnswers(version.promptAnswers) : [],
   };
 }

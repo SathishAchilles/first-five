@@ -28,7 +28,7 @@ import { randomToken, sha256 } from "../lib/crypto";
 import { AppError } from "../lib/errors";
 import { pathsEqual, sanitizeLabel, sanitizeParticipantText, sanitizePath } from "../lib/url";
 import { mapToPostHogEvent } from "../integrations/posthog";
-import { intendedSteps, promptsConfig } from "./prompts";
+import { intendedSteps, promptsConfig, voiceEnabled } from "./prompts";
 import { DEADLINE_GRACE_MS, LIVE_CREDENTIAL_GRACE_MS, reconcileExpired } from "./sessions";
 
 const sdkError = (status: number, code: string, message: string) => new AppError(status, code, message);
@@ -200,7 +200,7 @@ async function consumeTicket(ctx: AppContext, project: Project, t: SdkTicket, or
       deadline_at: session.deadlineAt.toISOString(),
       goal_type: session.studyVersion.goalType,
       intended_steps: intendedSteps(session.studyVersion),
-      prompts: promptsConfig(session.study, session.studyVersion),
+      prompts: promptsConfig(ctx, session.study, session.studyVersion),
     },
   };
 }
@@ -252,7 +252,7 @@ export async function getSessionState(ctx: AppContext, r: ResolvedCredential): P
       deadline_at: s.deadlineAt.toISOString(),
       goal_type: r.session!.studyVersion.goalType,
       intended_steps: intendedSteps(r.session!.studyVersion),
-      prompts: promptsConfig(r.session!.study, r.session!.studyVersion),
+      prompts: promptsConfig(ctx, r.session!.study, r.session!.studyVersion),
       status: s.status,
       goal_verified: s.status === "completed" && s.goalVerifiedAt != null,
       server_time: new Date().toISOString(),
@@ -269,7 +269,7 @@ export async function finishSetup(ctx: AppContext, r: ResolvedCredential) {
 
 // ───────────────────────────── Events ─────────────────────────────
 
-interface NormalizedEvent {
+export interface NormalizedEvent {
   raw: SdkEvent;
   pagePath: string | null;
   label: string | null;
@@ -362,7 +362,8 @@ export async function ingestEvents(ctx: AppContext, r: ResolvedCredential, raw: 
         continue;
       }
       if (e.prompt!.answer_kind === "voice") {
-        reject(e.event_id, "voice_not_enabled", "Voice answers aren't enabled for this study.");
+        if (voiceEnabled(ctx, session!.study)) reject(e.event_id, "voice_upload_required", "Voice answers are recorded by the voice-note upload.");
+        else reject(e.event_id, "voice_not_enabled", "Voice answers aren't enabled for this study.");
         continue;
       }
       if (e.event_name === "ff_prompt_answered") {
@@ -576,7 +577,7 @@ async function applyDiscovery(tx: Prisma.TransactionClient, r: ResolvedCredentia
   }
 }
 
-async function enqueueAnalytics(tx: Prisma.TransactionClient, ctx: AppContext, r: ResolvedCredential, events: NormalizedEvent[], now: Date) {
+export async function enqueueAnalytics(tx: Prisma.TransactionClient, ctx: AppContext, r: ResolvedCredential, events: NormalizedEvent[], now: Date) {
   let distinctId = `setup_${r.credential.setupSessionId}`;
   if (r.session) {
     const invite = await tx.participantInvite.findUniqueOrThrow({ where: { id: r.session.inviteId } });

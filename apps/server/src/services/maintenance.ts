@@ -3,6 +3,7 @@ import type { PostHogCaptureEvent } from "../integrations/posthog";
 import { refreshStaleSnapshots } from "./posthog-metrics";
 import { resumeAnalysisRuns } from "./analysis-pipeline";
 import { reconcileExpired } from "./sessions";
+import { sweepVoiceNotes } from "./voice-notes";
 
 const MAX_ATTEMPTS = 8;
 
@@ -87,9 +88,13 @@ export async function runMaintenance(ctx: AppContext) {
     return null;
   });
   const purged = await purgeExpired(ctx);
+  const voiceNotes = await sweepVoiceNotes(ctx).catch((err: Error) => {
+    ctx.log.warn({ err: err.message }, "voice note sweep failed");
+    return null;
+  });
   const analyses = await resumeAnalysisRuns(ctx).catch((err: Error) => {
     ctx.log.warn({ err: err.message }, "analysis resume failed");
     return null;
   });
-  return { sessions, outbox, analytics, purged, analyses };
+  return { sessions, outbox, analytics, purged, voiceNotes, analyses };
 }

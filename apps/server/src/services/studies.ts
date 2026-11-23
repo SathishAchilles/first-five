@@ -11,6 +11,7 @@ import { assertCanCreateStudy, assertParticipantLimit, consumeStudyCredit, getEn
 import { recordConversion } from "./conversions";
 import { getOwnedProject } from "./projects";
 import { generatePromptAnswers } from "./prompts";
+import { scheduleVoiceDeletions } from "./voice-notes";
 
 type StudyWithProject = Study & { project: Project };
 
@@ -290,6 +291,7 @@ export async function deleteStudy(ctx: AppContext, userId: string, studyId: stri
   const sessions = await ctx.db.studySession.count({ where: { studyId: study.id } });
   if (sessions > 0) throw conflict("has_participants", "Tests with participant results can't be deleted. Close it instead.");
   await ctx.db.study.delete({ where: { id: study.id } });
+  scheduleVoiceDeletions(ctx);
   await audit(ctx.db, { actorUserId: userId, actorType: "user", action: "study.deleted", resourceType: "study", resourceId: study.id });
 }
 

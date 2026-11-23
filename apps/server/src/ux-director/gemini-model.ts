@@ -45,10 +45,10 @@ export class GeminiModelClient {
     this.client = new GoogleGenAI({ apiKey });
   }
 
-  async call<S extends z.ZodType>(req: ModelRequest<S>): Promise<ModelResult<z.infer<S>>> {
+  async call<S extends z.ZodType>(req: ModelRequest<S>, media?: { mimeType: string; data: string }): Promise<ModelResult<z.infer<S>>> {
     const started = Date.now();
     const maxRetries = req.maxRetries ?? 2;
-    const parts = [...(req.prefix ? [{ text: req.prefix }] : []), { text: req.input }];
+    const parts = [...(req.prefix ? [{ text: req.prefix }] : []), { text: req.input }, ...(media ? [{ inlineData: media }] : [])];
 
     let response: GenerateContentResponse | undefined;
     for (let attempt = 0; ; attempt++) {

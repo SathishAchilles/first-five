@@ -101,6 +101,21 @@ export function sanitizeParticipantText(text: string | undefined | null, max = 2
   return cleaned ? cleaned.slice(0, max) : null;
 }
 
+/**
+ * A voice note's transcript. Typed answers are masked in the browser before
+ * they are sent; a transcript first exists here, so emails and digit runs are
+ * masked here, with the same rules, before the usual participant-text cleanup.
+ */
+export function sanitizeTranscript(text: string | undefined | null, max: number): string | null {
+  if (text == null) return null;
+  const masked = text
+    .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, "•")
+    // speech to text often groups spoken numbers: "4111 1111 1111 1111"
+    .replace(/\d(?:[\s-]?\d){3,}/g, "•")
+    .replace(/\s+/g, " ");
+  return sanitizeParticipantText(masked, max);
+}
+
 function invalid(message: string) {
   return new AppError(400, "invalid_request", message, { websiteUrl: message });
 }

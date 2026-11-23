@@ -4,11 +4,15 @@ import type { Db } from "../db";
 import { InHouseUxDirector, uxDirectorKeyName, type UxDirectorProvider } from "./ux-director";
 import { PineLabsAdapter, type PaymentProvider } from "./pinelabs";
 import { PostHogAdapter, type AnalyticsProvider, type HealthResult } from "./posthog";
+import { SupabaseVoiceStorage, type VoiceStorage } from "./voice-storage";
+import { GeminiVoiceTranscriber, type VoiceTranscriber } from "./voice-transcriber";
 
 export interface Providers {
   analytics: AnalyticsProvider;
   uxDirector: UxDirectorProvider;
   payments: PaymentProvider;
+  voiceStorage: VoiceStorage;
+  voiceTranscriber: VoiceTranscriber;
 }
 
 export function createProviders(config: AppConfig): Providers {
@@ -16,6 +20,8 @@ export function createProviders(config: AppConfig): Providers {
     analytics: new PostHogAdapter(config),
     uxDirector: new InHouseUxDirector(config),
     payments: new PineLabsAdapter(config),
+    voiceStorage: new SupabaseVoiceStorage(config),
+    voiceTranscriber: new GeminiVoiceTranscriber(config),
   };
 }
 

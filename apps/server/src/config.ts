@@ -95,6 +95,17 @@ const EnvSchema = z.object({
   UX_DIRECTOR_FINDING_THRESHOLD: score(60),
   UX_DIRECTOR_RECOMMENDATION_THRESHOLD: score(60),
 
+  // Voice notes on in-task questions. Off unless the flag is true AND storage and transcription are configured.
+  VOICE_NOTES_ENABLED: bool,
+  /** Supabase project URL, e.g. https://<ref>.supabase.co */
+  VOICE_STORAGE_URL: optionalString,
+  /** Server-side Supabase key (secret). Never sent to browsers or logged. */
+  VOICE_STORAGE_KEY: optionalString,
+  /** Private bucket; a public one is refused. */
+  VOICE_STORAGE_BUCKET: optionalString,
+  /** Gemini model that transcribes voice notes, using GEMINI_API_KEY. */
+  VOICE_TRANSCRIPTION_MODEL: z.string().default("gemini-3.8-flash"),
+
   // Pine Labs (future integration).
   PINELABS_ENV: z.enum(["uat", "live"]).default("uat"),
   PINELABS_BASE_URL: optionalString,

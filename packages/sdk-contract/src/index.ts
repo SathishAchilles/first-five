@@ -41,6 +41,7 @@ export const SDK_ENDPOINTS = {
   exchange: { method: "POST", path: "/api/sdk/exchange" },
   session: { method: "GET", path: "/api/sdk/session" },
   events: { method: "POST", path: "/api/sdk/events" },
+  voiceNotes: { method: "POST", path: "/api/sdk/voice-notes" },
   end: { method: "POST", path: "/api/sdk/session/end" },
   setupFinish: { method: "POST", path: "/api/sdk/setup/finish" },
   pair: { method: "POST", path: "/api/sdk/pair" },
@@ -102,6 +103,27 @@ export const PROMPT_LIMITS = {
   maxAnswerLength: 280,
   maxOneTapAnswers: 4,
 } as const;
+
+/**
+ * Voice notes on the in-task card: POST /api/sdk/voice-notes?prompt_id=<uuid> with the raw
+ * recording as the body and its type as Content-Type. Only while `prompts.voice_enabled` is true.
+ * The byte cap is the server's own limit: a client's claimed duration is never trusted.
+ */
+export const VOICE_LIMITS = {
+  maxSeconds: 30,
+  maxBytes: 1024 * 1024,
+  maxNotesPerSession: 6,
+} as const;
+
+/** Accepted recording types, without codec parameters. Audio only. */
+export const VOICE_MIME_TYPES = ["audio/webm", "audio/ogg", "audio/mp4"] as const;
+export type VoiceMimeType = (typeof VOICE_MIME_TYPES)[number];
+
+/** 201: the note is stored and its transcript recorded as the prompt's answer. The SDK sends no answered event itself. */
+export interface VoiceNoteResponse {
+  status: "answered";
+  event_id: string;
+}
 
 /**
  * Carried by the four prompt events. `step_index` points into
@@ -219,6 +241,8 @@ export const EVENT_REJECTION_CODES = [
   /** Voice answer while voice notes aren't enabled for the study. */
   "voice_not_enabled",
   "wrong_platform",
+  /** Voice answers come only from POST /api/sdk/voice-notes, never as an event. */
+  "voice_upload_required",
 ] as const;
 export type EventRejectionCode = (typeof EVENT_REJECTION_CODES)[number];
 
@@ -376,6 +400,14 @@ export const SDK_ERROR_CODES = {
   payload_too_large: 413,
   unsupported: 422,
   rate_limited: 429,
+  /** Voice upload while voice notes are off for the study. */
+  voice_not_enabled: 403,
+  /** Voice upload for a prompt that wasn't shown, or was already answered or dismissed. */
+  prompt_not_open: 409,
+  voice_note_exists: 409,
+  /** Nothing intelligible was said, so there is no answer to store. */
+  voice_note_empty: 422,
+  voice_unavailable: 503,
 } as const;
 export type SdkErrorCode = keyof typeof SDK_ERROR_CODES;
 

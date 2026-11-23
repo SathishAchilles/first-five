@@ -137,7 +137,7 @@ Body ≤ 64 KB (`413 payload_too_large`). Per-credential rate limit 120 requests
 - `goal` / `session_status` are `null` in setup mode.
 - A response is sent only after the PostgreSQL transaction commits.
 
-Rejection codes: `invalid_schema`, `wrong_project`, `wrong_study`, `wrong_session`, `wrong_mode`, `setup_only_event`, `clock_skew`, `after_deadline`, `session_finalized`, `custom_event_not_allowed`, `prompts_off`, `voice_not_enabled`.
+Rejection codes: `invalid_schema`, `wrong_project`, `wrong_study`, `wrong_session`, `wrong_mode`, `setup_only_event`, `clock_skew`, `after_deadline`, `session_finalized`, `custom_event_not_allowed`, `prompts_off`, `voice_not_enabled`, `voice_upload_required`.
 
 ### 5.5 `POST /api/sdk/session/end` (Bearer, live only)
 ```json
@@ -240,7 +240,15 @@ When the study has them on (`study.prompts.enabled`), the SDK may ask "What were
 
 Send `ff_prompt_suppressed` whenever a trigger fires but no card is shown, so the trigger is still recorded. The server treats it like a card left unanswered when it anchors the after-task question.
 
-Prompt events for a study with prompts off are rejected with `prompts_off`; voice answers are rejected with `voice_not_enabled` while `voice_enabled` is false. Fixtures: `packages/sdk-contract/src/fixtures.ts`.
+Prompt events for a study with prompts off are rejected with `prompts_off`; voice answers are rejected with `voice_not_enabled` while `voice_enabled` is false, and with `voice_upload_required` while it is true. Fixtures: `packages/sdk-contract/src/fixtures.ts`.
+
+### 6.2 Voice notes
+
+Only while `study.prompts.voice_enabled` is true (off by default). Flush pending events first so `ff_prompt_shown` has arrived, then:
+
+`POST /api/sdk/voice-notes?prompt_id=<uuid>` with the live credential, `Content-Type: audio/webm`, `audio/ogg` or `audio/mp4`, and the raw recording as the body (at most 30 seconds and 1 MiB; the server enforces the bytes). `201 { "status": "answered", "event_id" }` means the transcript is stored as the prompt's answer: do not send `ff_prompt_answered` for it. On any error, let the tester type instead: `403 voice_not_enabled`, `409 prompt_not_open` or `voice_note_exists`, `410 session_expired`, `413`, `422 unsupported` or `voice_note_empty`, `429`, `503 voice_unavailable`. One note per prompt; a failed upload is deleted and can't be retried for the same prompt.
+
+Audio lives in a private object-storage bucket and is deleted after `EVENT_RETENTION_DAYS`, on consent withdrawal, or when its session, study, website or account is deleted. Failed deletions are retried by the maintenance sweep.
 
 ## 7. Goal verification (server-side)
 

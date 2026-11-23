@@ -555,6 +555,7 @@ model StudySession {
   events       EventRecord[]
   questions    InterviewQuestion[]
   responses    InterviewResponse[]
+  voiceNotes   VoiceNote[]
 
   @@index([studyId, status])
   @@index([studyId, startedAt])
@@ -901,6 +902,31 @@ enum OutboxStatus {
   delivered
   failed
   dead
+}
+
+/// Audio of one voice note; the recording itself is in object storage. The row outlives its session
+/// (SetNull) until the object is really deleted, so no delete path can orphan audio.
+model VoiceNote {
+  id             String   @id @default(uuid()) @db.Uuid
+  studySessionId String?  @db.Uuid
+  promptId       String   @db.Uuid
+  objectKey      String   @unique
+  mimeType       String
+  byteSize       Int
+  // uploading | stored | deleting
+  status         String   @default("uploading")
+  deleteAttempts Int      @default(0)
+  nextDeleteAt   DateTime @default(now())
+  lastError      String?
+  createdAt      DateTime @default(now())
+  purgeAfter     DateTime
+
+  studySession StudySession? @relation(fields: [studySessionId], references: [id], onDelete: SetNull)
+
+  @@unique([studySessionId, promptId])
+  @@index([purgeAfter])
+  @@index([status, nextDeleteAt])
+  @@map("voice_notes")
 }
 
 model OutboxMessage {

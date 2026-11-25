@@ -6,6 +6,7 @@ const step = (s: Step) => {
   const wait = s.waitMs ? ` (+${s.waitMs / 1000}s)` : "";
   if ("custom" in s) return `${s.custom}${s.props ? JSON.stringify(s.props) : ""} @${s.page}${wait}`;
   if ("click" in s) return `click "${s.label}" @${s.page}${wait}`;
+  if ("ask" in s) return `asked (${s.ask}) @${s.page}: ${s.answer ? `"${s.answer}"` : "dismissed"}${wait}`;
   return `${s.page}${wait}`;
 };
 

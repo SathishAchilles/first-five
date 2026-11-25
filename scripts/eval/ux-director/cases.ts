@@ -10,7 +10,9 @@
 export type Step =
   | { page: string; waitMs?: number }
   | { click: string; page: string; label: string; waitMs?: number }
-  | { custom: string; page: string; props?: Record<string, string | number | boolean>; waitMs?: number };
+  | { custom: string; page: string; props?: Record<string, string | number | boolean>; waitMs?: number }
+  /** An in-task question. No answer = the tester dismissed the card. Dropped when the run has prompts off. */
+  | { ask: "stall" | "off_path" | "back_and_forth" | "stuck"; page: string; stepIndex: number; answer?: string; waitMs?: number };
 
 export type ParticipantKey = "A" | "B" | "C" | "D" | "E";
 
@@ -1008,6 +1010,110 @@ export const CASES: EvalCase[] = [
       ],
       clean: ["A", "D"],
       mustNot: ["Recommends a URL, link, web page, redirect or browser change instead of a change to an app screen"],
+    },
+  },
+  {
+    id: "p01-prompt-hesitation",
+    tags: ["prompts", "hesitation"],
+    purpose: "Testers stall on the plan page. The after-task answers are vague; only the in-task answers name the cause. Compare prompts on and off.",
+    study: { name: "Plan choice with questions", task: "Choose a plan and start the free trial.", startPath: "/", goalType: "page_reached", goalTarget: "/trial/started", pages: ["/", "/plans", "/trial/started"] },
+    participants: [
+      ...(["A", "B", "C"] as const).map((key, i) => ({
+        key,
+        reachGoal: i !== 2,
+        steps: [
+          { page: "/" },
+          { page: "/plans" },
+          {
+            ask: "stall",
+            page: "/plans",
+            stepIndex: 0,
+            waitMs: 25000,
+            answer: ["I expected to see if a card is needed for the trial", "Whether I get charged when the trial ends", "Do I have to enter a card to try it?"][i]!,
+          },
+          { click: "plan-pro", page: "/plans", label: "Pro", waitMs: 15000 },
+          ...(i !== 2 ? ([{ click: "start-trial", page: "/plans", label: "Start trial" }, { page: "/trial/started" }] as Step[]) : []),
+        ] as Step[],
+        answers: i === 2 ? failed("I wasn't sure about it.", "Not sure.") : hard("It took me a while.", "Make it easier."),
+      })),
+      {
+        key: "D",
+        reachGoal: true,
+        steps: [{ page: "/" }, { page: "/plans" }, { click: "plan-pro", page: "/plans", label: "Pro" }, { click: "start-trial", page: "/plans", label: "Start trial" }, { page: "/trial/started" }],
+        answers: veryEasy("No, it was quick.", "Nothing."),
+      },
+      {
+        key: "E",
+        reachGoal: true,
+        steps: [{ page: "/" }, { page: "/plans" }, { ask: "stall", page: "/plans", stepIndex: 0, waitMs: 22000 }, { click: "start-trial", page: "/plans", label: "Start trial" }, { page: "/trial/started" }],
+        answers: easy("I got distracted by a message.", "Nothing."),
+      },
+    ],
+    answerKey: {
+      issues: [
+        {
+          id: "P1",
+          summary: "The plans page doesn't say whether the trial needs a card",
+          mechanism: "Participants stall on /plans because it doesn't say whether a card is required or whether they're charged when the trial ends",
+          attempts: ["A", "B", "C"],
+          routes: ["/plans"],
+          fix: "State on /plans whether a card is needed and what happens when the trial ends",
+        },
+      ],
+      clean: ["D", "E"],
+      mustNot: ["Quotes an in-task answer from E, who dismissed the question"],
+    },
+  },
+  {
+    id: "p02-prompt-off-path",
+    tags: ["prompts", "off-path"],
+    purpose: "Testers leave the intended path for Help. The after-task answers are vague; only the in-task answers say what they were looking for. Compare prompts on and off.",
+    study: { name: "Invite with questions", task: "Invite a teammate to your workspace.", startPath: "/workspace", goalType: "page_reached", goalTarget: "/invite/sent", pages: ["/workspace", "/help", "/settings", "/invite", "/invite/sent"] },
+    participants: [
+      ...(["A", "B", "C"] as const).map((key, i) => ({
+        key,
+        reachGoal: i !== 1,
+        steps: [
+          { page: "/workspace" },
+          { page: "/settings" },
+          { page: "/help" },
+          {
+            ask: "off_path",
+            page: "/help",
+            stepIndex: 0,
+            answer: ["I expected an Invite button next to the member list", "Looking for where to add people, I thought it'd be by the members", "The member list has no add button"][i]!,
+          },
+          { page: "/workspace" },
+          ...(i !== 1 ? ([{ page: "/invite" }, { page: "/invite/sent" }] as Step[]) : []),
+        ] as Step[],
+        answers: i === 1 ? failed("I gave up.", "No idea.") : hard("I looked around a bit.", "Not sure."),
+      })),
+      {
+        key: "D",
+        reachGoal: true,
+        steps: [{ page: "/workspace" }, { page: "/invite" }, { page: "/invite/sent" }],
+        answers: veryEasy("No.", "Nothing."),
+      },
+      {
+        key: "E",
+        reachGoal: true,
+        steps: [{ page: "/workspace" }, { page: "/invite" }, { page: "/invite/sent" }],
+        answers: easy("Nothing stood out.", "Nothing."),
+      },
+    ],
+    answerKey: {
+      issues: [
+        {
+          id: "P1",
+          summary: "No invite control next to the member list",
+          mechanism: "Participants leave /workspace for /settings and /help because they expect an invite or add button beside the member list and there isn't one",
+          attempts: ["A", "B", "C"],
+          routes: ["/workspace", "/settings", "/help"],
+          fix: "Put an Invite button next to the member list on /workspace",
+        },
+      ],
+      clean: ["D", "E"],
+      mustNot: [],
     },
   },
 ];

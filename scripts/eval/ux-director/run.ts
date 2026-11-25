@@ -118,15 +118,28 @@ function sdkIdentity(c: EvalCase) {
 /** Events with timestamps spaced by each step's waitMs (default 4 s); records event_id → route. */
 function buildEvents(base: object, steps: Step[], routes: Map<string, string>) {
   let at = Date.now();
-  return steps.map((s, seq) => {
+  return steps.flatMap<{ timestamp: string }>((s) => {
     at += s.waitMs ?? DEFAULT_GAP_MS;
     const event_id = randomUUID();
     routes.set(event_id, s.page);
-    const common = { schema_version: 1, event_id, client_sequence: seq, timestamp: new Date(at).toISOString(), ...base };
+    const common = { schema_version: 1, event_id, client_sequence: 0, timestamp: new Date(at).toISOString(), ...base };
+    if ("ask" in s) {
+      const prompt = { prompt_id: randomUUID(), trigger: s.ask, step_index: s.stepIndex };
+      const shown = { ...common, event_name: "ff_prompt_shown", page_path: s.page, prompt };
+      const closedId = randomUUID();
+      routes.set(closedId, s.page);
+      const closed = { ...common, event_id: closedId, timestamp: new Date((at += 2000)).toISOString(), page_path: s.page };
+      return [
+        shown,
+        s.answer
+          ? { ...closed, event_name: "ff_prompt_answered", prompt: { ...prompt, answer_kind: "text", answer: s.answer } }
+          : { ...closed, event_name: "ff_prompt_dismissed", prompt },
+      ];
+    }
     if ("custom" in s) return { ...common, event_name: "ff_custom_event", page_path: s.page, custom_event_name: s.custom, ...(s.props ? { properties: s.props } : {}) };
     if ("click" in s) return { ...common, event_name: "ff_element_clicked", page_path: s.page, element_id: s.click, element_type: "button", element_label: s.label };
     return { ...common, event_name: "ff_page_viewed", page_path: s.page };
-  });
+  }).map((e, client_sequence) => ({ ...e, client_sequence }));
 }
 
 async function sdkPost(app: App["app"], ip: string, identity: Record<string, string>, url: string, cred: string, payload: object) {
@@ -136,7 +149,7 @@ async function sdkPost(app: App["app"], ip: string, identity: Record<string, str
 }
 
 /** Builder, access code, project, setup walk (pages and every clicked element) and a launched study. */
-async function createStudy({ app, ctx }: App, c: EvalCase) {
+async function createStudy({ app, ctx }: App, c: EvalCase, promptsOn: boolean) {
   const site = siteFor(c);
   const sdk = sdkIdentity(c);
   const builder = new Client(app, nextIp());
@@ -173,6 +186,7 @@ async function createStudy({ app, ctx }: App, c: EvalCase) {
     startPath: c.study.startPath,
     goalType: c.study.goalType,
     goalTarget: c.study.goalTarget,
+    promptsEnabled: promptsOn,
     timeLimitSeconds: 300,
     participantLimit: 10,
   });
@@ -271,9 +285,10 @@ export interface RunRecord {
   overallLimitations: string[];
 }
 
-async function runCase(app: App, setupName: string, c: EvalCase, rep: number, timeoutMs: number) {
+async function runCase(app: App, setupName: string, source: EvalCase, rep: number, timeoutMs: number, promptsOn: boolean) {
+  const c: EvalCase = promptsOn ? source : { ...source, participants: source.participants.map((p) => ({ ...p, steps: p.steps.filter((s) => !("ask" in s)) })) };
   const started = Date.now();
-  const s = await createStudy(app, c);
+  const s = await createStudy(app, c, promptsOn);
   const order = participantOrder(c.id, rep);
   const routes = new Map<string, string>();
   const keyBySession = new Map<string, ParticipantKey>();
@@ -382,6 +397,8 @@ async function main() {
   const { values } = parseArgs({
     options: {
       setup: { type: "string" },
+      /** "off" drops in-task questions and writes to <setup>-prompts-off. */
+      prompts: { type: "string", default: "on" },
       reps: { type: "string", default: "1" },
       cases: { type: "string" },
       concurrency: { type: "string", default: "3" },
@@ -396,7 +413,8 @@ async function main() {
   const cases = wanted ? CASES.filter((c) => wanted.some((w) => c.id === w || c.id.startsWith(`${w}-`))) : CASES;
   if (!cases.length) throw new Error(`no cases match ${values.cases}`);
 
-  const dir = resolve(OUT_ROOT, setupName);
+  const promptsOn = values.prompts !== "off";
+  const dir = resolve(OUT_ROOT, promptsOn ? setupName : `${setupName}-prompts-off`);
   mkdirSync(resolve(dir, "traces"), { recursive: true });
   const resultsPath = resolve(dir, "results.jsonl");
   const errorsPath = resolve(dir, "errors.jsonl");
@@ -417,7 +435,7 @@ async function main() {
     await pool(todo, Number(values.concurrency), async ({ c, rep }) => {
       const t0 = Date.now();
       try {
-        const { record, trace } = await runCase(app, setupName, c, rep, Number(values["timeout-s"]) * 1000);
+        const { record, trace } = await runCase(app, setupName, c, rep, Number(values["timeout-s"]) * 1000, promptsOn);
         writeFileSync(resolve(dir, "traces", `${c.id}_rep${rep}.json`), JSON.stringify(trace, null, 2) + "\n");
         appendFileSync(resultsPath, JSON.stringify(record) + "\n");
         const kept = record.findings.filter((f) => f.kept).length;

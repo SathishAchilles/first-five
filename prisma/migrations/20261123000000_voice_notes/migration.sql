@@ -30,3 +30,6 @@ CREATE UNIQUE INDEX "voice_notes_studySessionId_promptId_key" ON "voice_notes"("
 
 -- AddForeignKey
 ALTER TABLE "voice_notes" ADD CONSTRAINT "voice_notes_studySessionId_fkey" FOREIGN KEY ("studySessionId") REFERENCES "study_sessions"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- Row level security with no policies, like the other production tables; Prisma connects as the owner and is not affected.
+ALTER TABLE "voice_notes" ENABLE ROW LEVEL SECURITY;

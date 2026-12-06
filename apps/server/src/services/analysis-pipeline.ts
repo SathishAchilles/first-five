@@ -10,6 +10,7 @@
  * and fails runs past UX_DIRECTOR_RUN_BUDGET_MS. Models only reason inside a
  * step; the order, validation, counts and the drop rule are code.
  */
+import { syncOpportunitiesFromReport } from "./opportunities";
 import type { AnalysisStep, Prisma } from "@prisma/client";
 import type { AppContext } from "../context";
 import type { ModelCaller } from "../integrations/ux-director";
@@ -636,6 +637,8 @@ async function finalizeStep(ctx: AppContext, step: AnalysisStep): Promise<StepRe
         droppedRecommendations,
       },
     });
+    // Scored "ready" is the automated approval for UX Director reports.
+    await syncOpportunitiesFromReport(tx, step.reportId);
     await tx.agentRun.update({
       where: { id: step.runId },
       data: { status: "completed", finishedAt: new Date(), details: { usage, findings: scoring.findings.length, kept: kept.length } as unknown as Prisma.InputJsonValue },

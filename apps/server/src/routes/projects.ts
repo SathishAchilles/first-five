@@ -1,3 +1,4 @@
+import * as opportunities from "../services/opportunities";
 import * as acquisition from "../services/acquisition";
 import type { FastifyInstance } from "fastify";
 import { AddOriginSchema, CreateProjectSchema } from "@firstfive/shared";
@@ -80,6 +81,18 @@ export async function projectRoutes(app: FastifyInstance, ctx: AppContext) {
     const { id } = IdParam.parse(req.params);
     const { csv } = z.object({ csv: z.string().min(1).max(1_000_000) }).parse(req.body);
     return acquisition.importChannelPerformance(ctx, userId(req), id, csv);
+  });
+
+  app.get("/api/projects/:id/opportunities", async (req) => ({
+    opportunities: await opportunities.listOpportunities(ctx, userId(req), IdParam.parse(req.params).id),
+  }));
+  app.post("/api/projects/:id/opportunities", async (req, reply) =>
+    reply.status(201).send(await opportunities.createOpportunity(ctx, userId(req), IdParam.parse(req.params).id, req.body)),
+  );
+  app.patch("/api/opportunities/:id", async (req) => opportunities.updateOpportunity(ctx, userId(req), IdParam.parse(req.params).id, req.body));
+  app.delete("/api/opportunities/:id", async (req, reply) => {
+    await opportunities.deleteOpportunity(ctx, userId(req), IdParam.parse(req.params).id);
+    return reply.status(204).send();
   });
 
   app.get("/api/projects/:id/studies", async (req) => {

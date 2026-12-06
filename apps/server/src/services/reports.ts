@@ -10,6 +10,7 @@
  *    finding was kept.
  *  - "agenticorg" reports (retired integration): read-only legacy.
  */
+import { syncOpportunitiesFromReport } from "./opportunities";
 import type { FindingDto, ReportDetail, ReportSummary, StudyMetrics } from "@firstfive/shared";
 import { FindingInputSchema, ReviewDecisionSchema } from "@firstfive/shared";
 import type { Prisma, Report, ReportFinding } from "@prisma/client";
@@ -424,6 +425,7 @@ export async function reviewReport(ctx: AppContext, userId: string, reportId: st
       data: { reportId: report.id, reportRevision: report.revision, channel: "first_five", reviewerId: userId, decision: input.decision, note: input.note || null },
     });
     await audit(tx, { actorUserId: userId, actorType: "user", action: `report.${input.decision}`, resourceType: "report", resourceId: report.id, metadata: { revision: report.revision } });
+    if (next === "approved") await syncOpportunitiesFromReport(tx, report.id);
   });
   return getReportDetail(ctx, userId, report.id);
 }
@@ -470,6 +472,7 @@ export async function publishReport(ctx: AppContext, userId: string, reportId: s
       metadata: { revision: report.revision, approvalId: approval.id },
     });
   }
+  await syncOpportunitiesFromReport(ctx.db, report.id);
   return getReportDetail(ctx, userId, report.id);
 }
 
@@ -482,6 +485,7 @@ async function publishScoredReport(ctx: AppContext, userId: string, report: Repo
   if (res.count === 1) {
     await audit(ctx.db, { actorUserId: userId, actorType: "user", action: "report.published", resourceType: "report", resourceId: report.id, metadata: { findings: kept, policy: "automated" } });
   }
+  await syncOpportunitiesFromReport(ctx.db, report.id);
   return getReportDetail(ctx, userId, report.id);
 }
 

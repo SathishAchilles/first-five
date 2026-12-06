@@ -4,6 +4,7 @@ import { AlertTriangle, ExternalLink, FileSearch, MousePointerClick, Plus, Refre
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, Route, Routes, useNavigate, useParams } from "react-router-dom";
 import { AcquisitionTab } from "./Acquisition";
+import { OpportunitiesTab } from "./Opportunities";
 import { IntegrationBadge, StudyBadge } from "../../components/status";
 import {
   Alert,
@@ -77,6 +78,7 @@ export function WebsiteDetailPage() {
         <Route path="journey" element={<JourneyTab project={p} />} />
         <Route path="tests" element={<WebsiteTestsTab project={p} />} />
         <Route path="acquisition" element={<AcquisitionTab project={p} />} />
+        <Route path="opportunities" element={<OpportunitiesTab project={p} />} />
         <Route path="settings" element={<WebsiteSettingsTab project={p} />} />
       </Routes>
     </>

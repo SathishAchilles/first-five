@@ -111,9 +111,9 @@ Status meanings:
 | Skin & Co. store, sessions, feedback, channels, problems, opportunities | Simulated for demonstration | Fictional data from one shared dataset, always labelled sample data. |
 | Seeded experiment results (positive, inconclusive, negative) | Simulated for demonstration | Counts are fictional. The outcomes shown are what First Five's own calculation returns for those counts. Labelled simulated. |
 | Revenue calculator (landing page) | Fully functional | Illustrative estimate from the visitor's inputs, with relative and percentage-point change and a disclaimer. Not a forecast. |
-| Guided tour (`/tour`) | In progress | Being built. Eight stages on the visitor's own demo workspace. |
-| Judges page (`/judges`) | In progress | Being built. Video, guided tour and real app options. |
-| Product demo video | Pending | Link not supplied yet. Until it is, "Watch how it works" opens the guided tour. |
+| Guided tour (`/tour`) | Fully functional | Eight stages on the visitor's own demo store, using the real screens and APIs. |
+| Judges page (`/judges`) | Fully functional | Product video, guided tour and real app options. |
+| Product demo video | Fully functional | Unlisted on YouTube (https://youtu.be/oRaEJBMUy5I), embedded on /judges. |
 
 ## Brand Commitments
 

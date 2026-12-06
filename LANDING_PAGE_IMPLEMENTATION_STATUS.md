@@ -79,20 +79,18 @@ Every Skin & Co. figure on the page comes from `packages/shared/src/demo/skinco.
 
 | Requirement | Status | Notes |
 |---|---|---|
-| `/judges` (headline, three options, video coming soon state, secondary links when configured) | In progress | Being built by another agent. The landing page, hero and footer already link to it |
-| `/tour` (eight stages on the visitor's own workspace, progress, previous, next, skip, restart, Exit to app) | In progress | Being built by another agent. Hero "Watch how it works" and the final call to action link to it |
+| `/judges` (headline, three options, product video, secondary links when configured) | Done | Embeds the unlisted demo https://youtu.be/oRaEJBMUy5I via youtube-nocookie.com (allowed in the CSP); `judges.spec.ts` |
+| `/tour` (eight stages on the visitor's own workspace, progress, previous, next, skip, restart, Exit to app) | Done | Real components and APIs; experiment created in stage 6 is a real draft then approved; stage 7 shows only labelled simulated results; `tour.spec.ts` desktop and 375px |
 | Product demo video | Pending | Waiting for the link. Then set `VITE_DEMO_VIDEO_URL` and add the host to the CSP `frame-src` in `vercel.json` |
 
 ## Test results
 
 | Suite | Command | Result |
 |---|---|---|
-| Unit | `npx vitest run --project unit` | TBD |
-| Integration (real PostgreSQL) | `npx vitest run --project integration` | TBD |
-| Browser: landing and responsive | `PW_CHANNEL=chrome npx playwright test tests/e2e/landing-access.spec.ts tests/e2e/responsive.spec.ts` | TBD |
-| Browser: guest demo | `PW_CHANNEL=chrome npx playwright test tests/e2e/guest-demo.spec.ts` | TBD |
-| Browser: guided tour | `PW_CHANNEL=chrome npx playwright test tests/e2e/tour.spec.ts` | TBD |
-| Typecheck | `npm run typecheck` | TBD |
+| Unit | `npx vitest run --project unit` | 16 files, 142 passed |
+| Integration (real PostgreSQL) | `npx vitest run --project integration` | 17 files, 175 passed |
+| Browser: full suite (landing, responsive, guest demo, tour, judges, builder, participant, admin) | `npm run build && PW_CHANNEL=chrome npx playwright test` | 24 passed |
+| Typecheck | `npm run typecheck` | Clean |
 | Preview QA in a clean browser | Vercel preview | TBD |
 
 ## Operational status of integrations
@@ -109,14 +107,14 @@ Every Skin & Co. figure on the page comes from `packages/shared/src/demo/skinco.
 | Traffic splitting or deploying changes | No. Not offered. The owner does this in their own tools |
 | Direct UPI payments | Yes, confirmed manually by an admin. Guests are refused |
 | Pine Labs checkout | No. Dropped |
-| Product demo video | No. Link pending |
+| Product demo video | Yes. Unlisted on YouTube, embedded on /judges |
 
 ## Known limitations
 
 - **Console 401 on first visit.** A fresh visitor's first `/api/auth/me` call returns 401 and the browser logs it in the console before the demo session is created.
 - **Old Render service.** It still runs older code against the shared production schema. Its Prisma client doesn't know the new `GrantSource` value `demo`, so reading a guest's grant from the Render service may fail. Guest rows also land in the shared schema.
 - **In-task question wording.** The product asks "What were you expecting here?" (`apps/server/src/services/prompts.ts`, `IN_TASK_QUESTION`; label in `apps/web/src/pages/app/SessionDetail.tsx`). The landing story and the Skin & Co. dataset use "Is anything stopping you from buying?" (`packages/shared/src/demo/skinco.ts`). The demo session view shows seeded answers under the real question. To resolve.
-- **Demo video link pending.** "Watch how it works" opens the tour until the link is set.
+- **Demo video.** "Watch how it works" opens /judges#video, which embeds https://youtu.be/oRaEJBMUy5I.
 - **SDK guard is on sample projects, not guest owners.** A guest can create a new, non-sample project. Setup sessions, connection checks, launch and resume are all refused and the grant has 0 credits, but the SDK itself does not check whether the owner is a guest.
 - **Opportunities before human approval.** Opportunities are also created when a UX Director report is scored ready (`services/analysis-pipeline.ts`), before a human approves or publishes it. The spec says approve or publish only.
 - **Guests can't sign up from the demo.** `POST /api/auth/signup` is refused for guests. A guest who wants a real account must sign out first. Login works.

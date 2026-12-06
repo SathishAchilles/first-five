@@ -57,7 +57,7 @@ const isActiveGrant = (g: { revokedAt: Date | null; startsAt: Date; expiresAt: D
 /** Loads builders (role `account_admin`, optionally one) with everything a row needs. */
 async function loadRows(ctx: AppContext, now: Date, onlyUserId?: string): Promise<AdminClientRow[]> {
   const users = await ctx.db.user.findMany({
-    where: { role: "account_admin", ...(onlyUserId ? { id: onlyUserId } : {}) },
+    where: { role: "account_admin", isGuest: false, ...(onlyUserId ? { id: onlyUserId } : {}) },
     include: {
       accessGrants: true,
       orders: { select: { status: true, environment: true } },

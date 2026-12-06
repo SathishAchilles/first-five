@@ -26,7 +26,7 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
   const me = async (id: string, impersonation: { expiresAt: Date } | null = null) => {
     const user = await ctx.db.user.findUniqueOrThrow({ where: { id } });
     return {
-      user: { id: user.id, email: user.email, name: user.name, role: user.role, createdAt: user.createdAt.toISOString() },
+      user: { id: user.id, email: user.email, name: user.name, role: user.role, createdAt: user.createdAt.toISOString(), isGuest: user.isGuest },
       entitlement: await getEntitlement(ctx.db, ctx.config, user.id),
       impersonation: impersonation ? { clientEmail: user.email, expiresAt: impersonation.expiresAt.toISOString() } : null,
     };

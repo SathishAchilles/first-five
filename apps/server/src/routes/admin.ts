@@ -10,6 +10,9 @@ import { runMaintenance } from "../services/maintenance";
 import { confirmUpiPayment, listPaymentsForAdmin, rejectUpiPayment } from "../services/upi";
 
 /** Superadmin API. Everyone else receives 404 so the surface isn't advertised. */
+/** Demo guests and their sample stores never count in admin reporting. */
+const REAL_PROJECT = { owner: { isGuest: false } };
+
 export async function adminRoutes(app: FastifyInstance, ctx: AppContext) {
   app.addHook("preHandler", requireSuperadmin);
 
@@ -59,18 +62,18 @@ export async function adminRoutes(app: FastifyInstance, ctx: AppContext) {
     // and sandbox (UAT) payments are never counted as revenue.
     const [leads, accounts, entitledAccounts, redeemedCodes, uatPaid, livePaid, projects, connected, launchedStudies, attempts, finalized, feedback, published] = await Promise.all([
       ctx.db.waitlistLead.count(),
-      ctx.db.user.count({ where: { role: "account_admin" } }),
-      ctx.db.user.count({ where: { role: "account_admin", accessGrants: { some: { revokedAt: null } } } }),
+      ctx.db.user.count({ where: { role: "account_admin", isGuest: false } }),
+      ctx.db.user.count({ where: { role: "account_admin", isGuest: false, accessGrants: { some: { revokedAt: null } } } }),
       ctx.db.invitationCodeRedemption.count(),
       ctx.db.order.count({ where: { environment: "uat", status: "paid_verified" } }),
       ctx.db.order.count({ where: { environment: "live", status: "paid_verified" } }),
-      ctx.db.project.count(),
-      ctx.db.project.count({ where: { integrationStatus: "connected" } }),
-      ctx.db.study.count({ where: { launchedAt: { not: null } } }),
-      ctx.db.studySession.count({ where: { isRepeat: false, status: { not: "invalid" } } }),
-      ctx.db.studySession.count({ where: { isRepeat: false, status: { in: ["completed", "dropped"] } } }),
-      ctx.db.studySession.count({ where: { feedbackStatus: "submitted" } }),
-      ctx.db.report.count({ where: { status: "published" } }),
+      ctx.db.project.count({ where: REAL_PROJECT }),
+      ctx.db.project.count({ where: { ...REAL_PROJECT, integrationStatus: "connected" } }),
+      ctx.db.study.count({ where: { project: REAL_PROJECT, launchedAt: { not: null } } }),
+      ctx.db.studySession.count({ where: { study: { project: REAL_PROJECT }, isRepeat: false, status: { not: "invalid" } } }),
+      ctx.db.studySession.count({ where: { study: { project: REAL_PROJECT }, isRepeat: false, status: { in: ["completed", "dropped"] } } }),
+      ctx.db.studySession.count({ where: { study: { project: REAL_PROJECT }, feedbackStatus: "submitted" } }),
+      ctx.db.report.count({ where: { study: { project: REAL_PROJECT }, status: "published" } }),
     ]);
     const funnelRows = await ctx.db.conversionEvent.groupBy({ by: ["name", "environment"], _count: { _all: true } });
     const funnel: Record<string, { production: number; other: number }> = {};

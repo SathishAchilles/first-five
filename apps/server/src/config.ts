@@ -53,6 +53,14 @@ const EnvSchema = z.object({
   /** Unlaunched draft studies an entitled account may hold at once. */
   MAX_DRAFT_STUDIES: int(10),
 
+  // No-login demo (Skin & Co. sample store).
+  /** Hours of inactivity before a guest workspace is deleted. */
+  DEMO_GUEST_TTL_HOURS: int(24),
+  /** Most guest workspaces kept at once; beyond this the longest-idle ones are deleted first. */
+  DEMO_MAX_GUESTS: int(2000),
+  /** Guest workspaces one client address may start per hour. */
+  DEMO_CREATIONS_PER_HOUR: int(10),
+
   // Retention and scheduling.
   EVENT_RETENTION_DAYS: int(30),
   OUTBOX_RETENTION_DAYS: int(14),

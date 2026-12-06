@@ -105,9 +105,14 @@ export async function resolveAuthSession(
   }
   // View-as sessions never slide their expiry and never count as the client's activity.
   if (!session.readOnly && now - session.lastSeenAt.getTime() > TOUCH_INTERVAL_MS) {
+    // Demo guests slide a short expiry; their workspace is deleted after DEMO_GUEST_TTL_HOURS idle.
+    const ttl = session.user.isGuest ? ctx.config.DEMO_GUEST_TTL_HOURS * 3_600_000 : SESSION_TTL_MS;
     await ctx.db.authSession
-      .update({ where: { id: session.id }, data: { lastSeenAt: new Date(now), expiresAt: new Date(now + SESSION_TTL_MS) } })
+      .update({ where: { id: session.id }, data: { lastSeenAt: new Date(now), expiresAt: new Date(now + ttl) } })
       .catch(() => undefined);
+    if (session.user.isGuest) {
+      await ctx.db.user.update({ where: { id: session.userId }, data: { guestExpiresAt: new Date(now + ttl) } }).catch(() => undefined);
+    }
   }
   return session;
 }

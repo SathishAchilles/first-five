@@ -1,3 +1,4 @@
+import { purgeGuests } from "./demo";
 import type { AppContext } from "../context";
 import type { PostHogCaptureEvent } from "../integrations/posthog";
 import { refreshStaleSnapshots } from "./posthog-metrics";
@@ -88,6 +89,10 @@ export async function runMaintenance(ctx: AppContext) {
     return null;
   });
   const purged = await purgeExpired(ctx);
+  const guests = await purgeGuests(ctx).catch((err: Error) => {
+    ctx.log.warn({ err: err.message }, "guest purge failed");
+    return null;
+  });
   const voiceNotes = await sweepVoiceNotes(ctx).catch((err: Error) => {
     ctx.log.warn({ err: err.message }, "voice note sweep failed");
     return null;
@@ -96,5 +101,5 @@ export async function runMaintenance(ctx: AppContext) {
     ctx.log.warn({ err: err.message }, "analysis resume failed");
     return null;
   });
-  return { sessions, outbox, analytics, purged, voiceNotes, analyses };
+  return { sessions, outbox, analytics, purged, guests, voiceNotes, analyses };
 }

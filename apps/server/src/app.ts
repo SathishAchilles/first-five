@@ -16,6 +16,8 @@ import { adminRoutes } from "./routes/admin";
 import { adminClientRoutes } from "./routes/admin-clients";
 import { adminImpersonationRoutes } from "./routes/admin-impersonation";
 import { internalRoutes } from "./routes/internal";
+import { demoRoutes } from "./routes/demo";
+import { demoModeError, guestDenied } from "./services/demo";
 import { authRoutes } from "./routes/auth";
 import { growthRoutes } from "./routes/growth";
 import { projectRoutes } from "./routes/projects";
@@ -127,6 +129,11 @@ export async function buildApp(opts: BuildOptions): Promise<{ app: FastifyInstan
     throw new AppError(403, "read_only_view", "You're viewing this account as an admin. This view is read-only.");
   });
 
+  // No-login demo visitors can't reach payments, admin, publishing, live tracking setup or LLM runs.
+  app.addHook("onRequest", async (req) => {
+    if (req.user?.isGuest && guestDenied(req.method, req.url)) throw demoModeError();
+  });
+
   // CSRF defence: state-changing requests that carry First Five cookies must come from our own origin.
   app.addHook("onRequest", async (req) => {
     if (SAFE_METHODS.has(req.method) || !req.url.startsWith("/api/")) return;
@@ -150,6 +157,7 @@ export async function buildApp(opts: BuildOptions): Promise<{ app: FastifyInstan
   });
 
   await app.register(async (scoped) => authRoutes(scoped, ctx));
+  await app.register(async (scoped) => demoRoutes(scoped, ctx));
   await app.register(async (scoped) => growthRoutes(scoped, ctx));
   await app.register(async (scoped) => projectRoutes(scoped, ctx));
   await app.register(async (scoped) => studyRoutes(scoped, ctx));

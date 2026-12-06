@@ -44,7 +44,7 @@ export interface Entitlement {
 }
 
 export interface MeResponse {
-  user: { id: string; email: string; name: string | null; role: "account_admin" | "superadmin"; createdAt: string };
+  user: { id: string; email: string; name: string | null; role: "account_admin" | "superadmin"; createdAt: string; /** No-login demo visitor with a sample store. */ isGuest: boolean };
   entitlement: Entitlement;
   /** Set while an admin is viewing the app as this user (read-only). */
   impersonation?: ImpersonationState | null;
@@ -70,6 +70,8 @@ export interface ProjectSummary {
   studyCount: number;
   lastActivityAt: string | null;
   createdAt: string;
+  /** Seeded sample store (Skin & Co.); every screen labels its data as sample data. */
+  isSample: boolean;
 }
 
 export interface SnippetInfo {

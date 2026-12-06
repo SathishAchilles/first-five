@@ -28,6 +28,8 @@ export async function recordConversion(
   name: ConversionName,
   opts: { visitorId?: string | null; userId?: string | null; properties?: Record<string, string | number | boolean | null | undefined> } = {},
 ) {
+  // Demo guests never count as real funnel activity.
+  if (opts.userId && (await db.user.findUnique({ where: { id: opts.userId }, select: { isGuest: true } }))?.isGuest) return;
   const properties = opts.properties ? Object.fromEntries(Object.entries(opts.properties).filter(([, v]) => v !== undefined && v !== null && v !== "")) : undefined;
   await db.conversionEvent.create({
     data: {

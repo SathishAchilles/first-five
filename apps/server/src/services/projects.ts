@@ -157,6 +157,7 @@ function toSummary(p: Project, studyCount: number): ProjectSummary {
     studyCount,
     lastActivityAt: p.lastActivityAt?.toISOString() ?? null,
     createdAt: p.createdAt.toISOString(),
+    isSample: p.isSample,
   };
 }
 

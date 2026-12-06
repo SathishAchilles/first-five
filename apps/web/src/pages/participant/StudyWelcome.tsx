@@ -1,3 +1,4 @@
+import { readAcquisition } from "../../lib/acquisition";
 import type { AttemptState, PublicStudyInfo } from "@firstfive/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Clock, Download, ExternalLink, Flag, HelpCircle, ShieldCheck, Smartphone } from "lucide-react";
@@ -25,11 +26,11 @@ export function StudyWelcomePage() {
   const start = useMutation({
     mutationFn: async () => {
       // Apps are opened from the attempt panel (link or pairing code), never in a new tab.
-      if (isApp) return post<AttemptState>(`/api/public/studies/${studyId}/attempts`, { consent: true });
+      if (isApp) return post<AttemptState>(`/api/public/studies/${studyId}/attempts`, { consent: true, acquisition: readAcquisition() });
       // Open the tab synchronously so browsers don't block it, then point it at the website.
       const tab = window.open("about:blank", "_blank");
       try {
-        const a = await post<AttemptState>(`/api/public/studies/${studyId}/attempts`, { consent: true });
+        const a = await post<AttemptState>(`/api/public/studies/${studyId}/attempts`, { consent: true, acquisition: readAcquisition() });
         if (a.launchUrl && tab) {
           tab.opener = null;
           tab.location.href = a.launchUrl;

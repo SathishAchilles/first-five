@@ -14,6 +14,12 @@ export default {
         success: { DEFAULT: "#15803D", soft: "#ECFDF3" },
         warning: { DEFAULT: "#B45309", soft: "#FFF7E6" },
         danger: { DEFAULT: "#B42318", soft: "#FEF3F2" },
+        // Conversion-optimisation brand. growth and amber are fills or large accents; use the *-ink shades for small text.
+        forest: { DEFAULT: "#102F25", soft: "#1B4536" },
+        growth: { DEFAULT: "#438369", ink: "#2F6B53" },
+        ivory: "#F6F4EF",
+        sage: { DEFAULT: "#B7C8BE", soft: "#E4ECE7" },
+        amber: { DEFAULT: "#D69A64", soft: "#F7E9DA", ink: "#8A5A2B" },
       },
       fontFamily: {
         sans: ["Inter Variable", "Inter", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", "sans-serif"],

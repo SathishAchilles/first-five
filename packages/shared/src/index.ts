@@ -165,7 +165,28 @@ export const StudyUpdateSchema = StudyDraftSchema.omit({ projectId: true }).part
 
 export const CONSENT_TEXT_VERSION = "2026-11-16.v3";
 
-export const StartAttemptSchema = z.object({ consent: z.literal(true) });
+/** Where the participant came from: read on the study link page. Only a referrer's bare domain is ever sent. */
+export const AcquisitionInputSchema = z
+  .object({
+    utmSource: trimmed(100).optional(),
+    utmMedium: trimmed(100).optional(),
+    utmCampaign: trimmed(100).optional(),
+    utmContent: trimmed(100).optional(),
+    utmTerm: trimmed(100).optional(),
+    hasGclid: z.boolean().optional(),
+    hasFbclid: z.boolean().optional(),
+    referrerDomain: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .max(253)
+      .regex(/^[a-z0-9.-]+\.[a-z]{2,}$/, "Referrer must be a bare domain")
+      .optional(),
+  })
+  .strict();
+export type AcquisitionInput = z.infer<typeof AcquisitionInputSchema>;
+
+export const StartAttemptSchema = z.object({ consent: z.literal(true), acquisition: AcquisitionInputSchema.optional() });
 
 export const FeedbackAnswerSchema = z.object({
   questionKey: z.string().min(1).max(40),

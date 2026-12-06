@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ExternalLink, FileSearch, MousePointerClick, Plus, RefreshCw, Smartphone, Trash2 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, Route, Routes, useNavigate, useParams } from "react-router-dom";
+import { AcquisitionTab } from "./Acquisition";
 import { IntegrationBadge, StudyBadge } from "../../components/status";
 import {
   Alert,
@@ -64,6 +65,9 @@ export function WebsiteDetailPage() {
             { to: `/app/websites/${p.id}`, label: "Connect", end: true },
             { to: `/app/websites/${p.id}/journey`, label: "Journey" },
             { to: `/app/websites/${p.id}/tests`, label: "Tests", count: p.studyCount },
+            { to: `/app/websites/${p.id}/acquisition`, label: "Acquisition" },
+            { to: `/app/websites/${p.id}/opportunities`, label: "Opportunities" },
+            { to: `/app/websites/${p.id}/experiments`, label: "Experiments" },
             { to: `/app/websites/${p.id}/settings`, label: "Settings" },
           ]}
         />
@@ -72,6 +76,7 @@ export function WebsiteDetailPage() {
         <Route index element={<InstallTab project={p} />} />
         <Route path="journey" element={<JourneyTab project={p} />} />
         <Route path="tests" element={<WebsiteTestsTab project={p} />} />
+        <Route path="acquisition" element={<AcquisitionTab project={p} />} />
         <Route path="settings" element={<WebsiteSettingsTab project={p} />} />
       </Routes>
     </>

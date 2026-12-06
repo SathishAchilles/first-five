@@ -654,3 +654,131 @@ export interface AdminClientDetail {
 export interface AdminSupportActionInput {
   reason: string;
 }
+
+// ───────────────────────────── Conversion optimisation ─────────────────────────────
+
+export type AcquisitionChannelKey = "instagram_ads" | "meta_ads" | "google_ads" | "organic_search" | "social" | "referral" | "email" | "direct" | "other";
+
+export interface ChannelPerformanceRow {
+  channel: AcquisitionChannelKey;
+  label: string;
+  visitors: number;
+  orders: number;
+  /** Orders ÷ visitors with the counts behind it. */
+  conversion: RateValue & { exact: number | null };
+  revenue: number;
+  spend: number | null;
+  aov: number | null;
+}
+
+export interface ChannelBehaviourRow {
+  channel: AcquisitionChannelKey;
+  label: string;
+  sessions: number;
+  completed: number;
+  completion: RateValue;
+  /** Most common last step before dropping, with how many dropped there. */
+  topDropStep: { path: string; count: number } | null;
+  /** Most common in-task answers from this channel. */
+  topAnswers: { text: string; count: number }[];
+}
+
+export interface AcquisitionIntegration {
+  key: "utm_referrer" | "csv_import" | "meta_ads" | "google_ads";
+  name: string;
+  status: "available" | "planned";
+  description: string;
+}
+
+export interface AcquisitionResponse {
+  project: { id: string; name: string; isSample: boolean; currency: string };
+  period: { from: string | null; to: string | null; days: number };
+  totals: { visitors: number; orders: number; revenue: number; conversion: RateValue & { exact: number | null } };
+  channels: ChannelPerformanceRow[];
+  behaviour: ChannelBehaviourRow[];
+  integrations: AcquisitionIntegration[];
+}
+
+export interface ChannelImportResult {
+  imported: number;
+  replaced: number;
+}
+
+export type OpportunityRatingValue = "low" | "medium" | "high";
+export type OpportunityStatusValue = "open" | "planned" | "testing" | "fixed" | "dismissed";
+
+export interface OpportunityDto {
+  id: string;
+  projectId: string;
+  studyId: string | null;
+  findingId: string | null;
+  title: string;
+  problem: string;
+  suggestion: string | null;
+  step: string | null;
+  quotes: { sessionId: string; responseId: string; text: string; step?: string }[];
+  supportingSessions: { id: string; label: string; status: SessionStatus }[];
+  affectedCount: number;
+  totalSessions: number;
+  evidenceStrength: "inconclusive" | "limited" | "supported";
+  impact: OpportunityRatingValue;
+  effort: OpportunityRatingValue;
+  status: OpportunityStatusValue;
+  learning: string | null;
+  ownerAdded: boolean;
+  rank: number;
+  priority: { score: number; reachPct: number; impactWeight: number; effortWeight: number; evidenceWeight: number };
+  experiments: { id: string; name: string; status: ExperimentStatusValue; outcome: "positive" | "negative" | "inconclusive" | null }[];
+  updatedAt: string;
+}
+
+export type ExperimentStatusValue = "draft" | "approved" | "running" | "completed";
+export type ExperimentMetric = "add_to_cart_rate" | "purchase_conversion" | "checkout_completion" | "task_completion";
+
+export interface ExperimentResultDto {
+  metric: ExperimentMetric;
+  primary: boolean;
+  original: { visitors: number; conversions: number } | null;
+  variant: { visitors: number; conversions: number } | null;
+  comparison: {
+    controlRate: number;
+    variantRate: number;
+    differencePp: number;
+    relativeChangePct: number | null;
+    ciLowPp: number;
+    ciHighPp: number;
+    pValue: number | null;
+    outcome: "positive" | "negative" | "inconclusive";
+    reason: string | null;
+  } | null;
+}
+
+export interface ExperimentDto {
+  id: string;
+  projectId: string;
+  projectName: string;
+  isSample: boolean;
+  opportunity: { id: string; title: string; problem: string; affectedCount: number; totalSessions: number } | null;
+  name: string;
+  hypothesis: string;
+  hypothesisSource: "ux_director" | "template" | "owner" | "demo";
+  changeDescription: string;
+  primaryMetric: ExperimentMetric | null;
+  secondaryMetrics: ExperimentMetric[];
+  minSamplePerVariant: number;
+  status: ExperimentStatusValue;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  decision: "ship" | "do_not_ship" | "retest" | null;
+  learning: string | null;
+  isSimulated: boolean;
+  variants: { key: string; name: string; description: string }[];
+  results: ExperimentResultDto[];
+  /** Outcome on the primary metric; null until counts are recorded. */
+  outcome: "positive" | "negative" | "inconclusive" | null;
+  handoff: { checklist: string[]; assistantPrompt: string } | null;
+  createdAt: string;
+  updatedAt: string;
+}

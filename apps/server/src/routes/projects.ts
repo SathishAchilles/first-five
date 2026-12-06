@@ -1,3 +1,4 @@
+import * as acquisition from "../services/acquisition";
 import type { FastifyInstance } from "fastify";
 import { AddOriginSchema, CreateProjectSchema } from "@firstfive/shared";
 import { z } from "zod";
@@ -67,6 +68,18 @@ export async function projectRoutes(app: FastifyInstance, ctx: AppContext) {
   app.get("/api/projects/:id/discovery", async (req) => {
     const { id } = IdParam.parse(req.params);
     return projects.getDiscovery(ctx, userId(req), id);
+  });
+
+  app.get("/api/projects/:id/acquisition", async (req) => {
+    const { id } = IdParam.parse(req.params);
+    const q = z.object({ from: z.string().max(10).optional(), to: z.string().max(10).optional() }).parse(req.query);
+    return acquisition.getAcquisition(ctx, userId(req), id, q);
+  });
+
+  app.post("/api/projects/:id/channel-performance", { bodyLimit: 1_048_576 }, async (req) => {
+    const { id } = IdParam.parse(req.params);
+    const { csv } = z.object({ csv: z.string().min(1).max(1_000_000) }).parse(req.body);
+    return acquisition.importChannelPerformance(ctx, userId(req), id, csv);
   });
 
   app.get("/api/projects/:id/studies", async (req) => {

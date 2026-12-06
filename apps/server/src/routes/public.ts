@@ -48,8 +48,8 @@ export async function publicRoutes(app: FastifyInstance, ctx: AppContext) {
     { config: { rateLimit: { max: 20, timeWindow: "10 minutes" } } },
     async (req, reply) => {
       const { publicId } = StudyParam.parse(req.params);
-      StartAttemptSchema.parse(req.body);
-      const { newToken, attempt } = await startAttempt(ctx, publicId, participantToken(req, publicId));
+      const body = StartAttemptSchema.parse(req.body);
+      const { newToken, attempt } = await startAttempt(ctx, publicId, participantToken(req, publicId), body.acquisition);
       if (newToken) {
         reply.setCookie(participantCookieName(publicId), newToken, {
           httpOnly: true,

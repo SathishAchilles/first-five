@@ -9,8 +9,8 @@
  * Every transition is a conditional UPDATE … WHERE status = 'pending', so
  * concurrent goal/timeout/finish requests cannot both finalize.
  */
-import type { AttemptState } from "@firstfive/shared";
-import { CONSENT_TEXT_VERSION } from "@firstfive/shared";
+import type { AcquisitionInput, AttemptState } from "@firstfive/shared";
+import { classifyChannel, CONSENT_TEXT_VERSION } from "@firstfive/shared";
 import { HANDOFF_FRAGMENT_KEYS, SDK_LIMITS } from "@firstfive/sdk-contract";
 import type { Prisma, Project, ProjectApp, StudySession } from "@prisma/client";
 import type { AppContext } from "../context";
@@ -119,7 +119,7 @@ export async function issueFeedbackTicket(ctx: AppContext | { db: Prisma.Transac
  * Consenting participant starts (or resumes) an attempt.
  * Returns the participant-token cookie value when a new invite was created.
  */
-export async function startAttempt(ctx: AppContext, studyPublicId: string, participantToken: string | undefined) {
+export async function startAttempt(ctx: AppContext, studyPublicId: string, participantToken: string | undefined, acquisition?: AcquisitionInput) {
   await reconcileExpired(ctx, { studyPublicId });
   const study = await getPublicStudy(ctx, studyPublicId);
   const status = publicStudyStatus(study);
@@ -189,6 +189,7 @@ export async function startAttempt(ctx: AppContext, studyPublicId: string, parti
         consentTextVersion: CONSENT_TEXT_VERSION,
         startedAt: now,
         deadlineAt: new Date(now.getTime() + version.timeLimitSeconds * 1000),
+        ...acquisitionColumns(acquisition),
       },
     });
     await tx.criticalEventReceipt.create({
@@ -366,4 +367,20 @@ export async function reconcileExpired(ctx: AppContext, scope: { studyId?: strin
     });
   }
   return { invalidated: invalid.count, dropped: dropped.count };
+}
+
+/** Stored acquisition fields: classified channel plus the allowed raw signals; never a full URL or click-ID value. */
+export function acquisitionColumns(a: AcquisitionInput | undefined) {
+  const signals = a ?? {};
+  return {
+    acquisitionChannel: classifyChannel(signals),
+    utmSource: signals.utmSource || null,
+    utmMedium: signals.utmMedium || null,
+    utmCampaign: signals.utmCampaign || null,
+    utmContent: signals.utmContent || null,
+    utmTerm: signals.utmTerm || null,
+    hasGclid: Boolean(signals.hasGclid),
+    hasFbclid: Boolean(signals.hasFbclid),
+    referrerDomain: signals.referrerDomain || null,
+  };
 }

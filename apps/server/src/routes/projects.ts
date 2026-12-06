@@ -1,3 +1,4 @@
+import * as experiments from "../services/experiments";
 import * as opportunities from "../services/opportunities";
 import * as acquisition from "../services/acquisition";
 import type { FastifyInstance } from "fastify";
@@ -94,6 +95,21 @@ export async function projectRoutes(app: FastifyInstance, ctx: AppContext) {
     await opportunities.deleteOpportunity(ctx, userId(req), IdParam.parse(req.params).id);
     return reply.status(204).send();
   });
+
+  app.get("/api/projects/:id/experiments", async (req) => ({ experiments: await experiments.listExperiments(ctx, userId(req), IdParam.parse(req.params).id) }));
+  app.post("/api/projects/:id/experiments", async (req, reply) =>
+    reply.status(201).send(await experiments.createExperiment(ctx, userId(req), Boolean(req.user?.isGuest), IdParam.parse(req.params).id, req.body)),
+  );
+  app.get("/api/experiments/:id", async (req) => experiments.getExperiment(ctx, userId(req), IdParam.parse(req.params).id));
+  app.patch("/api/experiments/:id", async (req) => experiments.updateExperiment(ctx, userId(req), IdParam.parse(req.params).id, req.body));
+  app.delete("/api/experiments/:id", async (req, reply) => {
+    await experiments.deleteExperiment(ctx, userId(req), IdParam.parse(req.params).id);
+    return reply.status(204).send();
+  });
+  app.post("/api/experiments/:id/approve", async (req) => experiments.approveExperiment(ctx, userId(req), IdParam.parse(req.params).id));
+  app.post("/api/experiments/:id/start", async (req) => experiments.startExperiment(ctx, userId(req), IdParam.parse(req.params).id));
+  app.post("/api/experiments/:id/results", async (req) => experiments.recordResults(ctx, userId(req), IdParam.parse(req.params).id, req.body));
+  app.post("/api/experiments/:id/complete", async (req) => experiments.completeExperiment(ctx, userId(req), IdParam.parse(req.params).id, req.body));
 
   app.get("/api/projects/:id/studies", async (req) => {
     const { id } = IdParam.parse(req.params);

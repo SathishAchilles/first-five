@@ -18,7 +18,7 @@ export function Logo({ to = "/", className, size = "md" }: { to?: string; classN
         className,
       )}
     >
-      firstfive<span className="text-accent">.</span>
+      firstfive<span className="text-growth">.</span>
     </Link>
   );
 }
@@ -27,8 +27,7 @@ export function Logo({ to = "/", className, size = "md" }: { to?: string; classN
 
 const MARKETING_LINKS = [
   { hash: "how", label: "How it works" },
-  { hash: "example", label: "Example report" },
-  { hash: "pricing", label: "Pricing" },
+  { hash: "product", label: "Product" },
 ];
 
 function SectionLink({ hash, children, className, onClick }: { hash: string; children: ReactNode; className?: string; onClick?: () => void }) {
@@ -48,37 +47,30 @@ function SectionLink({ hash, children, className, onClick }: { hash: string; chi
 }
 
 export function MarketingHeader() {
-  const { me } = useAuth();
   const [open, setOpen] = useState(false);
   const location = useLocation();
   useEffect(() => setOpen(false), [location.pathname, location.hash]);
-  const navLink = "rounded-md px-1 py-2 text-[13px] font-semibold text-[#4C5F62] transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
+  const navLink = "rounded-md px-1 py-2 text-[14px] font-semibold text-ink-soft transition-colors hover:text-forest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
   return (
-    <header className="relative z-30 border-b border-[#EDF2EE] bg-canvas">
-      <div className="mx-auto flex h-[68px] max-w-[1180px] items-center justify-between gap-4 px-5 sm:h-[78px] sm:px-[34px]">
+    <header className="sticky top-0 z-30 border-b border-sage/60 bg-ivory/95 backdrop-blur">
+      <div className="mx-auto flex h-16 max-w-[1180px] items-center justify-between gap-4 px-4 sm:h-[72px] sm:px-8">
         <Logo />
-        <nav className="hidden items-center gap-[30px] md:flex" aria-label="Main">
+        <nav className="hidden items-center gap-7 md:flex" aria-label="Main">
           {MARKETING_LINKS.map((l) => (
             <SectionLink key={l.hash} hash={l.hash} className={navLink}>
               {l.label}
             </SectionLink>
           ))}
+          <Link to="/judges" className={navLink}>
+            For judges
+          </Link>
         </nav>
-        <div className="flex items-center gap-2 sm:gap-3">
-          {me ? (
-            <Link to="/app" className="hidden px-3 py-3 text-[13px] font-bold text-ink hover:text-accent sm:inline-block">
-              Open workspace
-            </Link>
-          ) : (
-            <Link to="/login" className="hidden px-3 py-3 text-[13px] font-bold text-ink hover:text-accent sm:inline-block">
-              Sign in
-            </Link>
-          )}
-          <Link to="/access" onClick={() => track("paid_cta_clicked", "header")} className={buttonClass("primary", "md", "h-11 px-[18px] text-[13px]")}>
-            Get access <span aria-hidden>↗</span>
+        <div className="flex items-center gap-2">
+          <Link to="/app" onClick={() => track("paid_cta_clicked", "header")} className={buttonClass("primary", "md", "h-11 px-4 text-[14px]")}>
+            Try First Five
           </Link>
           <button
-            className="rounded-md p-2 text-ink-soft hover:bg-mint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:hidden"
+            className="rounded-md p-2 text-ink-soft hover:bg-sage-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:hidden"
             onClick={() => setOpen((o) => !o)}
             aria-expanded={open}
             aria-controls="marketing-menu"
@@ -89,14 +81,17 @@ export function MarketingHeader() {
         </div>
       </div>
       {open && (
-        <nav id="marketing-menu" aria-label="Main" className="border-t border-line bg-canvas px-5 pb-4 pt-2 md:hidden">
+        <nav id="marketing-menu" aria-label="Main" className="border-t border-sage/60 bg-ivory px-4 pb-4 pt-2 md:hidden">
           {MARKETING_LINKS.map((l) => (
-            <SectionLink key={l.hash} hash={l.hash} className="block rounded-md px-2 py-3 text-[15px] font-semibold text-ink hover:bg-mint">
+            <SectionLink key={l.hash} hash={l.hash} className="block rounded-md px-2 py-3 text-[15px] font-semibold text-ink hover:bg-sage-soft">
               {l.label}
             </SectionLink>
           ))}
-          <Link to={me ? "/app" : "/login"} className="block rounded-md px-2 py-3 text-[15px] font-semibold text-ink hover:bg-mint">
-            {me ? "Open workspace" : "Sign in"}
+          <Link to="/judges" className="block rounded-md px-2 py-3 text-[15px] font-semibold text-ink hover:bg-sage-soft">
+            For judges
+          </Link>
+          <Link to="/app" className="block rounded-md px-2 py-3 text-[15px] font-semibold text-ink hover:bg-sage-soft">
+            Try First Five
           </Link>
         </nav>
       )}
@@ -105,23 +100,24 @@ export function MarketingHeader() {
 }
 
 export function MarketingFooter() {
-  const link = "text-[13px] text-[#657D72] hover:text-accent";
+  const link = "text-[14px] text-ink-soft hover:text-forest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded";
   return (
-    <footer className="border-t border-[#EAF0EC] bg-white">
-      <div className="mx-auto flex max-w-[1180px] flex-col gap-8 px-5 py-10 sm:px-[34px] md:flex-row md:items-start md:justify-between">
+    <footer className="border-t border-sage/60 bg-ivory">
+      <div className="mx-auto flex max-w-[1180px] flex-col gap-8 px-4 py-10 sm:px-8 md:flex-row md:items-start md:justify-between">
         <div className="max-w-sm">
           <Logo size="sm" />
-          <p className="mt-3 text-[13px] leading-relaxed text-ink-muted">
-            See whether real people can use what you built — and learn what to improve.
-          </p>
+          <p className="mt-3 text-[14px] leading-relaxed text-ink-muted">Conversion optimisation for online stores. Don't just track conversions. Optimise them.</p>
         </div>
         <nav aria-label="Footer" className="grid grid-cols-2 gap-x-12 gap-y-2.5 sm:grid-cols-3">
           <SectionLink hash="how" className={link}>
             How it works
           </SectionLink>
-          <SectionLink hash="pricing" className={link}>
-            Pricing
-          </SectionLink>
+          <Link to="/judges" className={link}>
+            For judges
+          </Link>
+          <Link to="/tour" className={link}>
+            Guided tour
+          </Link>
           <Link to="/privacy" className={link}>
             Privacy
           </Link>
@@ -129,14 +125,11 @@ export function MarketingFooter() {
             Terms
           </Link>
           <Link to="/login" className={link}>
-            Sign in
-          </Link>
-          <Link to="/waitlist" className={link}>
-            Waitlist
+            Builder sign in
           </Link>
         </nav>
       </div>
-      <div className="border-t border-[#EAF0EC] py-4 text-center text-[11px] text-ink-muted">© {new Date().getFullYear()} First Five</div>
+      <div className="border-t border-sage/60 py-4 text-center text-[12px] text-ink-muted">© {new Date().getFullYear()} First Five. Skin & Co. is a fictional store used for demonstration.</div>
     </footer>
   );
 }

@@ -24,3 +24,16 @@
     scroll-behavior: smooth;
   }
 }
+
+/* Landing hero: a soft pulse along each source connector. */
+@media (prefers-reduced-motion: no-preference) {
+  .hero-flow {
+    background: linear-gradient(90deg, #b7c8be 0%, #438369 50%, #b7c8be 100%);
+    background-size: 200% 100%;
+    animation: hero-flow 2.4s linear infinite;
+  }
+}
+@keyframes hero-flow {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}

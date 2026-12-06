@@ -2,12 +2,12 @@ import type { OpportunityDto, OpportunityRatingValue, OpportunityStatusValue, Pr
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { ChevronDown, FlaskConical, Lightbulb, Plus } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { SampleDataNote } from "../../components/demo";
 import { Alert, Button, Card, CardHeader, EmptyState, ErrorState, Field, Input, LinkButton, Pill, Spinner } from "../../components/ui";
 import { api, errorMessage, fieldErrors, patch, post } from "../../lib/api";
-import { usePrefersReducedMotion } from "../../lib/motion";
+import { useFlip } from "../../lib/flip";
 
 const RATINGS: OpportunityRatingValue[] = ["low", "medium", "high"];
 const STATUS_LABEL: Record<OpportunityStatusValue, string> = { open: "Open", planned: "Planned", testing: "Testing", fixed: "Fixed", dismissed: "Dismissed" };
@@ -249,25 +249,3 @@ function AddForm({ projectId, onDone }: { projectId: string; onDone: () => void 
   );
 }
 
-/** Animates rows to their new place when the order changes (FLIP); does nothing under reduced motion. */
-function useFlip(orderKey: string) {
-  const ref = useRef<HTMLOListElement>(null);
-  const last = useRef(new Map<string, number>());
-  const reduced = usePrefersReducedMotion();
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const rows = [...el.querySelectorAll<HTMLElement>("[data-flip-id]")];
-    const next = new Map(rows.map((r) => [r.dataset.flipId!, r.getBoundingClientRect().top]));
-    if (!reduced) {
-      for (const r of rows) {
-        const before = last.current.get(r.dataset.flipId!);
-        const after = next.get(r.dataset.flipId!)!;
-        if (before === undefined || before === after) continue;
-        r.animate([{ transform: `translateY(${before - after}px)` }, { transform: "translateY(0)" }], { duration: 380, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" });
-      }
-    }
-    last.current = next;
-  }, [orderKey, reduced]);
-  return ref;
-}

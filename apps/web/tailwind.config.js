@@ -4,13 +4,13 @@ export default {
   theme: {
     extend: {
       colors: {
-        canvas: "#F8FAF7",
+        canvas: "#F6F4EF",
         surface: "#FFFFFF",
         ink: { DEFAULT: "#142B31", soft: "#3E5559", muted: "#5E6F73" },
         line: "#DFE8E4",
-        accent: { DEFAULT: "#176E62", hover: "#10584F", soft: "#E8F5F0", ink: "#0F4F46" },
-        deep: { DEFAULT: "#163E37", hover: "#0E5549" },
-        mint: { DEFAULT: "#E8F5F0", strong: "#DFF3E9", border: "#CEE5D9" },
+        accent: { DEFAULT: "#2F6B53", hover: "#255845", soft: "#E4ECE7", ink: "#24543F" },
+        deep: { DEFAULT: "#102F25", hover: "#1B4536" },
+        mint: { DEFAULT: "#E4ECE7", strong: "#D6E3DB", border: "#B7C8BE" },
         success: { DEFAULT: "#15803D", soft: "#ECFDF3" },
         warning: { DEFAULT: "#B45309", soft: "#FFF7E6" },
         danger: { DEFAULT: "#B42318", soft: "#FEF3F2" },

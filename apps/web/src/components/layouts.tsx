@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { BarChart3, FlaskConical, Globe, Lightbulb, LogOut, Menu, NotebookText, Settings, ShieldCheck, Users, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { DemoBanner } from "./demo";
 import { track } from "../lib/track";
@@ -158,7 +158,6 @@ const NAV = [
 
 export function AppLayout() {
   const { me, logout } = useAuth();
-  const navigate = useNavigate();
   const location = useLocation();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [location.pathname]);
@@ -182,8 +181,10 @@ export function AppLayout() {
   ));
 
   const signOut = async () => {
-    await logout();
-    navigate(isGuest ? "/" : "/login");
+    // End the session, then load the next page fresh. Clearing the session in place would make the
+    // app page we're on open a demo store before the redirect, and a full load also drops cached data.
+    await logout({ keepState: true });
+    window.location.replace(isGuest ? "/" : "/login");
   };
 
   return (

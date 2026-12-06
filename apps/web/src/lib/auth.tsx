@@ -10,7 +10,8 @@ interface AuthValue {
   loading: boolean;
   refresh: () => Promise<void>;
   setMe: (me: MeResponse | null) => void;
-  logout: () => Promise<void>;
+  /** keepState: only end the session on the server (the caller reloads the page). */
+  logout: (opts?: { keepState?: boolean }) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -30,8 +31,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await qc.invalidateQueries({ queryKey: ["me"] });
     },
     setMe: (me) => qc.setQueryData(["me"], me),
-    logout: async () => {
+    logout: async (opts) => {
       await post("/api/auth/logout");
+      if (opts?.keepState) return;
       // Keep the "me" query (its observer must see null); drop every other cached private result.
       qc.setQueryData(["me"], null);
       qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });

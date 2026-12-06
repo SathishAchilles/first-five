@@ -15,7 +15,7 @@ export default async function globalSetup() {
   await pg.start();
   await pg.createDatabase("firstfive_e2e");
   const DATABASE_URL = "postgresql://firstfive:firstfive@localhost:54331/firstfive_e2e";
-  execSync("npx prisma migrate deploy", { env: { ...process.env, DATABASE_URL }, stdio: "pipe" });
+  execSync("npx prisma migrate deploy", { env: { ...process.env, DATABASE_URL, DIRECT_URL: DATABASE_URL }, stdio: "pipe" });
   const server = spawn("node", ["apps/server/dist/index.js"], {
     env: {
       ...process.env,
@@ -23,6 +23,7 @@ export default async function globalSetup() {
       PORT: "3100",
       APP_URL: "http://localhost:3100",
       DATABASE_URL,
+      DIRECT_URL: DATABASE_URL,
       SESSION_SECRET: "e2e-secret-e2e-secret-e2e-secret-012345",
       LOG_LEVEL: "warn",
       // Browser tests open many demo stores from one address.
@@ -45,7 +46,7 @@ export default async function globalSetup() {
   process.env.E2E_DATABASE_URL = DATABASE_URL;
   // A real complimentary code (multi-use) generated through the admin CLI, for judge/pilot journeys.
   const out = execSync("node apps/server/dist/cli/generate-codes.js --label e2e --audience internal --plan complimentary --count 1 --uses 200 --expires-days 1", {
-    env: { ...process.env, DATABASE_URL, SESSION_SECRET: "e2e-secret-e2e-secret-e2e-secret-012345", NODE_ENV: "test", APP_URL: "http://localhost:3100" },
+    env: { ...process.env, DATABASE_URL, DIRECT_URL: DATABASE_URL, SESSION_SECRET: "e2e-secret-e2e-secret-e2e-secret-012345", NODE_ENV: "test", APP_URL: "http://localhost:3100" },
   }).toString();
   process.env.E2E_CODE = out.match(/FF(-[0-9A-Z]{4}){4}/)![0];
   return async () => {

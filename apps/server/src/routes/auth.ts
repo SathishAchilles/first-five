@@ -93,6 +93,8 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
   });
 
   app.get("/api/auth/me", { preHandler: requireUser }, async (req) => me(userId(req), req.impersonation));
+  /** Same as /api/auth/me, but a visitor with no session gets 200 { me: null } instead of a 401 (no console error on public pages). */
+  app.get("/api/auth/session", async (req) => ({ me: req.user ? await me(req.user.id, req.impersonation) : null }));
 
   app.patch("/api/account", { preHandler: requireUser }, async (req) => {
     const input = z.object({ name: z.string().trim().max(80) }).parse(req.body);

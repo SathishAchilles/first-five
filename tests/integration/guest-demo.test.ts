@@ -19,6 +19,12 @@ async function guest() {
 }
 
 describe("guest demo workspace", () => {
+  it("reports no session as 200 { me: null } rather than a 401", async () => {
+    const res = await new Client(h.app).get("/api/auth/session");
+    expect(res.statusCode).toBe(200);
+    expect(json(res)).toEqual({ me: null });
+  });
+
   it("starts a populated Skin & Co. workspace with no login, quickly", async () => {
     const started = Date.now();
     const c = await guest();

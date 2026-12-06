@@ -2,7 +2,7 @@ import type { MeResponse } from "@firstfive/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
-import { api, ApiError, post } from "./api";
+import { api, post } from "./api";
 import { FullPageSpinner } from "../components/ui";
 
 interface AuthValue {
@@ -19,14 +19,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const q = useQuery({
     queryKey: ["me"],
-    queryFn: async () => {
-      try {
-        return await api<MeResponse>("/api/auth/me");
-      } catch (err) {
-        if (err instanceof ApiError && err.status === 401) return null;
-        throw err;
-      }
-    },
+    queryFn: async () => (await api<{ me: MeResponse | null }>("/api/auth/session")).me,
     staleTime: 60_000,
     retry: false,
   });

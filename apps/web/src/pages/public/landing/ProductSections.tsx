@@ -317,7 +317,7 @@ export function Results() {
             <h3 className="text-[17px] font-semibold text-forest">{head.e.name}</h3>
             <span className={clsx("rounded-full px-2.5 py-0.5 text-[12px] font-semibold", tone[head.c.outcome])}>Positive</span>
           </div>
-          <p className="mt-1 text-[14px] text-ink-muted">Purchase conversion, 12,000 visitors per version</p>
+          <p className="mt-1 text-[14px] text-ink-muted">Purchase conversion (the downstream metric), 12,000 visitors per version. Add-to-cart, the primary metric, also rose.</p>
           <div className="mt-6 space-y-5">
             {[
               ["Original version", head.c.controlRate, "bg-sage"],
@@ -338,7 +338,7 @@ export function Results() {
             ))}
           </div>
           <p className={clsx("mt-6 text-[16px] transition-opacity duration-500", p.step >= 2 ? "opacity-100" : "opacity-0")}>
-            Observed relative improvement: <span className="font-semibold text-growth-ink">{head.c.relativeChangePct}%</span>{" "}
+            Observed relative improvement: <span className="font-semibold text-growth-ink">{head.c.relativeChangePct?.toFixed(1)}%</span>{" "}
             <span className="text-ink-muted">
               (+{head.c.differencePp.toFixed(1)} percentage points; 95% range {head.c.ciLowPp.toFixed(2)} to {head.c.ciHighPp.toFixed(2)} points)
             </span>

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 export const TOUR_STAGES = [
   { key: "business", name: "Meet your demo business", hint: "Read about the store, then press Next." },
   { key: "channels", name: "Understand where customers come from", hint: "Switch between the three comparisons to see which channel brings buyers." },
-  { key: "journey", name: "Follow a customer journey", hint: "Read the shopper's steps from top to bottom. Each one is marked as seen, said or our reading." },
+  { key: "journey", name: "Follow a customer journey", hint: "Read the shopper's steps from top to bottom. Each one is marked Observed, The shopper said or Our interpretation." },
   { key: "problems", name: "Discover customer problems", hint: "Pick a problem, then press Show supporting sessions to read what shoppers said." },
   { key: "fix", name: "Decide what to fix", hint: "Press Why this rank on any item, then choose the one you want to test." },
   { key: "experiment", name: "Create an experiment", hint: "Press Create experiment, edit the hypothesis, pick a metric, then press Approve experiment." },

@@ -310,7 +310,7 @@ export function SessionStory({ sessionId, interpretation, compact = false }: { s
         </Card>
       )}
       <Card className={compact ? "border-0 shadow-none" : undefined}>
-        {!compact && <CardHeader title="What happened, in order" description="Seen means First Five recorded it. Said means the shopper typed it. Our interpretation is a reading of the evidence, not a fact." />}
+        {!compact && <CardHeader title="What happened, in order" description="Observed means First Five recorded it. The shopper said means they typed it. Our interpretation is a reading of the evidence, not a fact." />}
         <ol className={clsx("space-y-3", compact ? "p-0" : "p-5 sm:p-6")}>
           {items.map((it) => (
             <li key={it.key} className="flex min-w-0 flex-col gap-1 border-l-2 border-sage pl-3 sm:flex-row sm:items-start sm:gap-3">
@@ -487,7 +487,7 @@ export function OpportunitiesStage({ data }: { data: TourData }) {
               </option>
             ))}
           </select>
-          <p className="mt-2 text-sm text-ink-muted">The top one is chosen for you. The ranking below is the real Opportunities screen from the app.</p>
+          <p className="mt-2 text-sm text-ink-muted">The top open one is chosen for you (the sample store already fixed number 1). The ranking below is the real Opportunities screen from the app.</p>
         </Card>
       )}
       <OpportunitiesTab project={data.project} />

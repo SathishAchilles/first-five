@@ -12,8 +12,8 @@ import type { AppContext } from "../context";
 import { AppError } from "../lib/errors";
 import { audit } from "../lib/audit";
 
-export const GUEST_AI_TIMEOUT_MS = 10_000;
-export const BUILDER_AI_TIMEOUT_MS = 15_000;
+export const GUEST_AI_TIMEOUT_MS = 25_000;
+export const BUILDER_AI_TIMEOUT_MS = 25_000;
 export const EXPLAIN_AUDIT_ACTION = "opportunity.explained_ai";
 
 /** Whether this viewer can get real model output right now (ignores the per-guest budget). */

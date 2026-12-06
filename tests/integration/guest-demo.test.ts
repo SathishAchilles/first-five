@@ -296,7 +296,7 @@ describe("demo data and AI", () => {
       expect(first).toMatchObject({ source: "ai", model: "stub-model" });
       expect(first.text).toContain("What we saw: 9 of 40");
       const sent = calls[0]!;
-      expect(sent.timeoutMs).toBe(10_000);
+      expect(sent.timeoutMs).toBe(25_000);
       expect(sent.system).toMatch(/Never invent numbers/);
       const ev = JSON.parse(sent.input.replace(/^<evidence>|<\/evidence>$/g, ""));
       expect(ev).toMatchObject({ affected_shoppers: 9, out_of_shoppers: 40, suggested_change: SKIN_AND_CO.opportunities[0]!.suggestion, recommended_action: "Improve the page" });

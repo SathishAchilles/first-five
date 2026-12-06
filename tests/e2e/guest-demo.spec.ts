@@ -8,11 +8,20 @@ test.describe("no-login demo workspace", () => {
     await expect(page.getByText("Sample store. All data is fictional.").first()).toBeVisible({ timeout: 20_000 });
     await expect(page).toHaveURL(/\/app\/websites\/[^/]+\/overview/);
     await expect(page.getByRole("heading", { name: "VELORA Skin" })).toBeVisible();
-    await expect(page.getByText("9 of 40 sessions").first()).toBeVisible();
+    await expect(page.getByText("9 of 40 sensitive-skin shoppers").first()).toBeVisible();
     await expect(page.getByText("Keep testing. The gap could still be chance.").first()).toBeVisible();
     await expect(page.getByText(/\$[\d,]+/).first()).toBeVisible();
-    await expect(page.getByRole("button", { name: "Reset demo" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Builder sign in" })).toBeVisible();
+    await expect(page.getByText("How First Five's AI helps")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Reset sample store" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Guided walkthrough" })).toBeVisible();
+    // One navigation for the sample store: no store tabs, no back link, no builder sign-in or exit in guest UI.
+    await expect(page.getByRole("navigation", { name: "Sections" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "← Stores" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Builder sign in" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Exit demo" })).toHaveCount(0);
+    await expect(page.getByText("Sample store", { exact: true })).toBeVisible();
+    await expect(page.getByText("Connected", { exact: true })).toHaveCount(0);
+    await expect(page.locator("a[href*='velora-skin.example']")).toHaveCount(0);
     await expect(page.getByText(/₹|waitlist|invitation code/i)).toHaveCount(0);
   });
 
@@ -39,26 +48,36 @@ test.describe("no-login demo workspace", () => {
     const rows = page.locator("ol > li");
     await expect(rows).toHaveCount(6, { timeout: 20_000 });
     const row = (name: string) => rows.filter({ has: page.getByRole("heading", { name }) });
-    await expect(row(MAIN)).toContainText("9 of 40 sessions");
-    await expect(row(MAIN)).toContainText("Improve the page");
+    await expect(row(MAIN)).toContainText("9 of 40 sensitive-skin shoppers");
+    await expect(row(MAIN).getByRole("combobox", { name: "Recommended action" })).toHaveValue("improve_page");
+    await expect(page.locator("ol").getByText(/\bsessions\b/)).toHaveCount(0);
 
     await row(MAIN).getByRole("button", { name: "Why this rank" }).click();
     await expect(row(MAIN).getByRole("link", { name: "Design an experiment" })).toBeVisible();
+    // Explain with AI: labelled by where the text came from (hidden if the server doesn't offer it).
+    const explain = row(MAIN).getByRole("button", { name: "Explain this with AI" });
+    if (await explain.count()) {
+      await explain.click();
+      await expect(row(MAIN).getByText(/Written by First Five AI \(Claude\) from this opportunity's evidence|Summary from the evidence/)).toBeVisible({ timeout: 30_000 });
+    }
+
+    // Fixed work sits after open work, in its own group.
+    await expect(page.getByRole("heading", { name: "Already done" })).toBeVisible();
 
     const ads = row("Match the glow ad to the cream it sells");
     await ads.getByRole("button", { name: "Why this rank" }).click();
     await expect(ads.getByRole("link", { name: "Design an experiment" })).toHaveCount(0);
     await expect(ads).toContainText("First Five doesn't change your ads.");
     await ads.getByRole("combobox", { name: "Recommended action" }).selectOption("keep_investigating");
-    await expect(ads).toContainText("Keep investigating");
+    await expect(ads.getByRole("combobox", { name: "Recommended action" })).toHaveValue("keep_investigating");
     await page.reload();
-    await expect(row("Match the glow ad to the cream it sells")).toContainText("Keep investigating", { timeout: 20_000 });
+    await expect(row("Match the glow ad to the cream it sells").getByRole("combobox", { name: "Recommended action" })).toHaveValue("keep_investigating", { timeout: 20_000 });
 
-    await page.getByRole("button", { name: "Reset demo" }).click();
+    await page.getByRole("button", { name: "Reset sample store" }).click();
     await page.getByRole("button", { name: "Yes, reset" }).click();
-    await expect(page.getByText("Demo reset.")).toBeVisible();
+    await expect(page.getByText("Sample store reset.")).toBeVisible({ timeout: 20_000 });
     await page.goto("/app/opportunities");
-    await expect(row("Match the glow ad to the cream it sells")).toContainText("Review the ads", { timeout: 20_000 });
+    await expect(row("Match the glow ad to the cream it sells").getByRole("combobox", { name: "Recommended action" })).toHaveValue("review_ads", { timeout: 20_000 });
   });
 
   test("experiments show three outcomes and the running test's recommendation", async ({ page }) => {
@@ -71,12 +90,28 @@ test.describe("no-login demo workspace", () => {
     await expect(page.getByText("30 of 1,000 visitors").first()).toBeVisible();
     await expect(page.getByText(/Keep testing\. The gap could still be chance\./)).toBeVisible();
     await expect(page.getByText(/Approved by the store owner/)).toBeVisible();
+    await expect(page.getByText(/Sample draft|Drafted by First Five AI from the evidence|Template|Written by you/).first()).toBeVisible();
   });
 
-  test("Builder sign in reaches the real login form", async ({ page }) => {
-    await page.goto("/app");
-    await page.getByRole("link", { name: "Builder sign in" }).click();
-    await expect(page).toHaveURL(/\/login/);
+  test("shopper journeys list the followed shoppers and open a timeline", async ({ page }) => {
+    await page.goto("/app/journeys");
+    await expect(page.getByRole("heading", { name: "Journeys we followed" })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(/not the store's conversion rate/)).toBeVisible();
+    await expect(page.getByText(/of 120 shoppers/)).toHaveCount(0);
+    await page.getByRole("link", { name: /Shopper 001/ }).click();
+    await expect(page.getByRole("heading", { name: "Shopper 001" })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("link", { name: "← Journeys we followed" })).toBeVisible();
+    await expect(page.getByText(/Participants|Studies|Closed/)).toHaveCount(0);
+  });
+
+  test("acquisition explains that followed journeys are not the store's conversion rate", async ({ page }) => {
+    await page.goto("/app/acquisition");
+    await expect(page.getByText(/journeys we followed bought/).first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(/participant|study link/i)).toHaveCount(0);
+  });
+
+  test("builders still reach the real login form", async ({ page }) => {
+    await page.goto("/login");
     await expect(page.getByLabel("Email")).toBeVisible();
   });
 
@@ -85,8 +120,8 @@ test.describe("no-login demo workspace", () => {
     const b = await (await browser.newContext()).newPage();
     await a.goto("/app/opportunities");
     await b.goto("/app/opportunities");
-    await expect(a.getByText("9 of 40 sessions").first()).toBeVisible({ timeout: 20_000 });
-    await expect(b.getByText("9 of 40 sessions").first()).toBeVisible({ timeout: 20_000 });
+    await expect(a.getByText("9 of 40 sensitive-skin shoppers").first()).toBeVisible({ timeout: 20_000 });
+    await expect(b.getByText("9 of 40 sensitive-skin shoppers").first()).toBeVisible({ timeout: 20_000 });
     expect(a.url()).not.toBe(b.url());
   });
 });

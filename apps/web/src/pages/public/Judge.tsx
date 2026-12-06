@@ -167,10 +167,11 @@ function JudgeShell({ userId, project, studyId, reportId }: { userId: string; pr
             <button
               type="button"
               onClick={restart}
+              aria-label="Start the walkthrough over"
               className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-ink-soft hover:bg-obsidian/5 hover:text-obsidian focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <RotateCcw className="h-4 w-4" aria-hidden />
-              <span className="sr-only sm:not-sr-only">Restart</span>
+              <span className="hidden sm:inline">Start over</span>
             </button>
             <Link
               to="/app"
@@ -202,8 +203,8 @@ function JudgeShell({ userId, project, studyId, reportId }: { userId: string; pr
                       )}
                       aria-hidden
                     />
-                    <span className={clsx("mt-1.5 hidden truncate text-xs xl:block", state === "current" ? "font-semibold text-obsidian" : "text-ink-muted")}>
-                      {n}. {s.name}
+                    <span className={clsx("mt-1.5 hidden truncate text-xs lg:block", state === "current" ? "font-semibold text-obsidian" : "text-ink-muted")}>
+                      {n}. {s.short}
                     </span>
                   </button>
                 </li>
@@ -218,7 +219,7 @@ function JudgeShell({ userId, project, studyId, reportId }: { userId: string; pr
           <p className="text-sm font-semibold tabular-nums text-forest">
             Step {step} of {JUDGE_STEP_COUNT}
           </p>
-          <h1 ref={heading} tabIndex={-1} className="mt-2 text-3xl font-semibold tracking-tight text-obsidian focus:outline-none sm:text-[2.6rem] sm:leading-[1.1]">
+          <h1 ref={heading} tabIndex={-1} className="mt-2 text-3xl font-semibold tracking-tight text-obsidian [text-wrap:balance] focus:outline-none sm:text-[2.6rem] sm:leading-[1.1]">
             {meta.name}
           </h1>
           <p className="mt-3 text-base text-ink-soft" data-testid="judge-hint">
@@ -258,8 +259,8 @@ function JudgeShell({ userId, project, studyId, reportId }: { userId: string; pr
               <ArrowRight className="h-4 w-4" aria-hidden />
             </Button>
           ) : (
-            <Button variant="secondary" icon={RotateCcw} onClick={restart}>
-              Restart
+            <Button variant="secondary" icon={RotateCcw} onClick={() => go(1)}>
+              Back to step 1
             </Button>
           )}
         </div>

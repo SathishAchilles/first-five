@@ -1,12 +1,13 @@
 import { ACTION_LABELS, type OpportunityDto, type OpportunityRatingValue, type OpportunityStatusValue, type ProjectDetail } from "@firstfive/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { evidenceCount } from "../../components/status";
 import clsx from "clsx";
-import { ChevronDown, FlaskConical, Lightbulb, Plus } from "lucide-react";
+import { ChevronDown, FlaskConical, Lightbulb, Plus, Sparkles } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { SampleDataNote } from "../../components/demo";
 import { Alert, Button, Card, CardHeader, EmptyState, ErrorState, Field, Input, LinkButton, Pill, Spinner } from "../../components/ui";
-import { api, errorMessage, fieldErrors, patch, post } from "../../lib/api";
+import { ApiError, api, errorMessage, fieldErrors, patch, post } from "../../lib/api";
 import { useFlip } from "../../lib/flip";
 
 const RATINGS: OpportunityRatingValue[] = ["low", "medium", "high"];
@@ -37,6 +38,51 @@ export function OpportunitiesTab({ project }: { project: ProjectDetail }) {
   if (q.isLoading) return <Spinner />;
   if (q.error) return <ErrorState message={errorMessage(q.error)} onRetry={() => q.refetch()} />;
   const items = q.data!.opportunities;
+  const isDone = (o: OpportunityDto) => o.status === "fixed" || o.status === "dismissed";
+  const active = items.filter((o) => !isDone(o));
+  const done = items.filter(isDone);
+  const renderRow = (o: OpportunityDto) => {
+    const expanded = open === o.id;
+    return (
+      <li key={o.id} data-flip-id={o.id} className="bg-surface">
+        <div className="grid gap-3 px-5 py-4 sm:grid-cols-[2.5rem_1fr_auto] sm:items-center sm:px-6">
+          <div className="text-2xl font-semibold tabular-nums text-forest" aria-label={`Rank ${o.rank}`}>
+            {o.rank}
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="font-semibold text-ink">{o.title}</h3>
+              <Pill tone={o.status === "fixed" ? "success" : o.status === "testing" ? "accent" : "neutral"}>{STATUS_LABEL[o.status]}</Pill>
+              {o.ownerAdded && <Pill>Added by you</Pill>}
+            </div>
+            <p className="mt-0.5 text-sm text-ink-muted">{o.problem}</p>
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+              <span className="font-medium text-amber-ink">{evidenceCount(o, project.isSample)}</span>
+              <span className="text-ink-soft">{EVIDENCE_LABEL[o.evidenceStrength]}</span>
+              <ActionSelect value={o.action} onChange={(action) => update.mutate({ id: o.id, body: { action } })} />
+              <RatingSelect label="Impact" value={o.impact} onChange={(v) => update.mutate({ id: o.id, body: { impact: v } })} />
+              <RatingSelect label="Effort" value={o.effort} onChange={(v) => update.mutate({ id: o.id, body: { effort: v } })} />
+            </div>
+          </div>
+          <div className="flex items-center gap-3 sm:justify-end">
+            <span className="whitespace-nowrap text-sm text-ink-muted">
+              Priority <span className="font-semibold tabular-nums text-ink">{o.priority.score}</span>
+            </span>
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-1 text-sm font-medium text-growth-ink hover:bg-mint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              aria-expanded={expanded}
+              aria-controls={`opp-${o.id}`}
+              onClick={() => setOpen(expanded ? null : o.id)}
+            >
+              Why this rank <ChevronDown className={clsx("h-4 w-4 transition-transform", expanded && "rotate-180")} aria-hidden />
+            </button>
+          </div>
+        </div>
+        {expanded && <Details o={o} projectId={project.id} isSample={project.isSample} onStatus={(status) => update.mutate({ id: o.id, body: { status } })} />}
+      </li>
+    );
+  };
 
   return (
     <div className="space-y-6">
@@ -44,7 +90,7 @@ export function OpportunitiesTab({ project }: { project: ProjectDetail }) {
       <Card>
         <CardHeader
           title="What to fix first"
-          description="Ranked by how many shopper sessions are affected, the likely impact on buying, how much effort it takes and how strong the evidence is. Not every problem needs a website change: each one has a recommended action you can change."
+          description="Ranked by how many shoppers are affected, the likely impact on buying, how much effort it takes and how strong the evidence is. Not every problem needs a website change: each one has a recommended action you can change."
           action={
             <Button variant="secondary" size="sm" icon={Plus} onClick={() => setAdding((a) => !a)} aria-expanded={adding}>
               Add your own
@@ -64,62 +110,44 @@ export function OpportunitiesTab({ project }: { project: ProjectDetail }) {
             description="When a report is approved, each finding with a suggested fix becomes an opportunity here. You can also add your own."
           />
         ) : (
-          <ol ref={listRef} className="divide-y divide-line">
-            {items.map((o) => {
-              const expanded = open === o.id;
-              return (
-                <li key={o.id} data-flip-id={o.id} className="bg-surface">
-                  <div className="grid gap-3 px-5 py-4 sm:grid-cols-[2.5rem_1fr_auto] sm:items-center sm:px-6">
-                    <div className="text-2xl font-semibold tabular-nums text-forest" aria-label={`Rank ${o.rank}`}>
-                      {o.rank}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-semibold text-ink">{o.title}</h3>
-                        <Pill tone={o.status === "fixed" ? "success" : o.status === "testing" ? "accent" : "neutral"}>{STATUS_LABEL[o.status]}</Pill>
-                        {o.ownerAdded && <Pill>Added by you</Pill>}
-                        <Pill tone={o.action === "improve_page" ? "accent" : "info"}>{ACTION_LABELS[o.action].action}</Pill>
-                      </div>
-                      <p className="mt-0.5 text-sm text-ink-muted">{o.problem}</p>
-                      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                        <span className="font-medium text-amber-ink">
-                          {o.affectedCount} of {o.totalSessions} sessions
-                        </span>
-                        <span className="text-ink-soft">{EVIDENCE_LABEL[o.evidenceStrength]}</span>
-                        <RatingSelect label="Impact" value={o.impact} onChange={(v) => update.mutate({ id: o.id, body: { impact: v } })} />
-                        <RatingSelect label="Effort" value={o.effort} onChange={(v) => update.mutate({ id: o.id, body: { effort: v } })} />
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-3 sm:justify-end">
-                      <span className="text-sm text-ink-muted">
-                        Priority <span className="font-semibold tabular-nums text-ink">{o.priority.score}</span>
-                      </span>
-                      <button
-                        type="button"
-                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-sm font-medium text-growth-ink hover:bg-mint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                        aria-expanded={expanded}
-                        aria-controls={`opp-${o.id}`}
-                        onClick={() => setOpen(expanded ? null : o.id)}
-                      >
-                        Why this rank <ChevronDown className={clsx("h-4 w-4 transition-transform", expanded && "rotate-180")} aria-hidden />
-                      </button>
-                    </div>
-                  </div>
-                  {expanded && (
-                    <Details
-                      o={o}
-                      projectId={project.id}
-                      onStatus={(status) => update.mutate({ id: o.id, body: { status } })}
-                      onAction={(action) => update.mutate({ id: o.id, body: { action } })}
-                    />
-                  )}
-                </li>
-              );
-            })}
-          </ol>
+          <>
+            {/* The server already ranks open work first and finished work last; the UI keeps that order. */}
+            <ol ref={listRef} className="divide-y divide-line">
+              {active.map(renderRow)}
+            </ol>
+            {done.length > 0 && (
+              <div className="border-t border-line">
+                <h3 className="bg-canvas px-5 py-2 text-xs font-semibold uppercase tracking-wide text-ink-muted sm:px-6">Already done</h3>
+                <ol className="divide-y divide-line opacity-75">{done.map(renderRow)}</ol>
+              </div>
+            )}
+          </>
         )}
       </Card>
     </div>
+  );
+}
+
+function ActionSelect({ value, onChange }: { value: Action; onChange: (a: Action) => void }) {
+  return (
+    <label className="inline-flex items-center gap-1 text-ink-soft">
+      <span>Do next</span>
+      <select
+        aria-label="Recommended action"
+        className={clsx(
+          "rounded-full border px-2 py-0.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+          value === "improve_page" ? "border-accent/40 bg-accent-soft text-accent-ink" : "border-line bg-surface text-ink",
+        )}
+        value={value}
+        onChange={(e) => onChange(e.target.value as Action)}
+      >
+        {ACTIONS.map((a) => (
+          <option key={a} value={a}>
+            {ACTION_LABELS[a].action}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 
@@ -142,37 +170,22 @@ function RatingSelect({ label, value, onChange }: { label: string; value: Opport
   );
 }
 
-function Details({ o, projectId, onStatus, onAction }: { o: OpportunityDto; projectId: string; onStatus: (s: OpportunityStatusValue) => void; onAction: (a: Action) => void }) {
+function Details({ o, projectId, isSample, onStatus }: { o: OpportunityDto; projectId: string; isSample: boolean; onStatus: (s: OpportunityStatusValue) => void }) {
   const p = o.priority;
   const label = ACTION_LABELS[o.action];
   return (
     <div id={`opp-${o.id}`} className="space-y-4 border-t border-line bg-ivory px-5 py-4 text-sm sm:px-6">
       <div>
-        <h4 className="font-semibold text-ink">Recommended action</h4>
-        <div className="mt-1 flex flex-wrap items-center gap-2">
-          <label className="inline-flex items-center gap-2 text-ink-soft">
-            <span className="sr-only">Recommended action</span>
-            <select
-              aria-label="Recommended action"
-              className="rounded-md border border-line bg-surface px-1.5 py-1 text-sm font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-              value={o.action}
-              onChange={(e) => onAction(e.target.value as Action)}
-            >
-              {ACTIONS.map((a) => (
-                <option key={a} value={a}>
-                  {ACTION_LABELS[a].action}
-                </option>
-              ))}
-            </select>
-          </label>
-          <span className="text-ink-muted">{label.finding}</span>
-        </div>
-        <p className="mt-1 text-ink-soft">{label.detail}</p>
+        <h4 className="font-semibold text-ink">Recommended action: {label.action}</h4>
+        <p className="mt-1 text-ink-soft">
+          {label.finding}. {label.detail} You can change it with “Do next” above.
+        </p>
       </div>
+      <ExplainWithAi opportunityId={o.id} />
       <div>
         <h4 className="font-semibold text-ink">How the priority is worked out</h4>
         <p className="mt-1 text-ink-soft">
-          Reach {p.reachPct}% ({o.affectedCount} of {o.totalSessions} sessions in the evidence) × impact {p.impactWeight} × evidence {p.evidenceWeight} ÷ effort {p.effortWeight} ={" "}
+          Reach {p.reachPct}% ({evidenceCount(o, isSample)} in the evidence) × impact {p.impactWeight} × evidence {p.evidenceWeight} ÷ effort {p.effortWeight} ={" "}
           <span className="font-semibold text-ink">{p.score}</span>
         </p>
         <p className="mt-1 text-ink-muted">Impact and effort start as suggestions. Change them if you know better and the list re-ranks.</p>
@@ -197,7 +210,7 @@ function Details({ o, projectId, onStatus, onAction }: { o: OpportunityDto; proj
       )}
       {o.supportingSessions.length > 0 && o.studyId && (
         <div>
-          <h4 className="font-semibold text-ink">Supporting sessions</h4>
+          <h4 className="font-semibold text-ink">Shoppers in the evidence</h4>
           <div className="mt-1 flex flex-wrap gap-2">
             {o.supportingSessions.slice(0, 8).map((s) => (
               <Link key={s.id} to={`/app/tests/${o.studyId}/participants/${s.id}`} className="rounded-md border border-line bg-surface px-2 py-1 text-ink hover:border-accent">
@@ -292,3 +305,40 @@ function AddForm({ projectId, onDone }: { projectId: string; onDone: () => void 
   );
 }
 
+
+type Explanation = { text: string; source: "ai" | "template"; model?: string };
+
+/** Asks First Five's AI to explain the evidence behind this opportunity. Hidden if the server doesn't offer it. */
+function ExplainWithAi({ opportunityId }: { opportunityId: string }) {
+  const [unavailable, setUnavailable] = useState(false);
+  const m = useMutation({
+    mutationFn: () => post<Explanation>(`/api/opportunities/${opportunityId}/explain`),
+    onError: (e) => {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 405 || e.status === 501)) setUnavailable(true);
+    },
+  });
+  if (unavailable) return null;
+  return (
+    <div>
+      {!m.data && (
+        <Button variant="secondary" size="sm" icon={Sparkles} loading={m.isPending} onClick={() => m.mutate()}>
+          {m.isPending ? "Explaining…" : "Explain this with AI"}
+        </Button>
+      )}
+      {m.error && !unavailable && (
+        <p className="mt-2 text-danger" role="alert">
+          Couldn't get an explanation. {errorMessage(m.error)}
+        </p>
+      )}
+      {m.data && (
+        <div className="rounded-lg border border-sage bg-surface p-3" aria-live="polite">
+          <div className="flex items-center gap-1.5 text-xs font-medium text-forest">
+            <Sparkles className="h-3.5 w-3.5" aria-hidden />
+            {m.data.source === "ai" ? "Written by First Five AI (Claude) from this opportunity's evidence" : "Summary from the evidence"}
+          </div>
+          <p className="mt-1.5 whitespace-pre-line text-ink">{m.data.text}</p>
+        </div>
+      )}
+    </div>
+  );
+}

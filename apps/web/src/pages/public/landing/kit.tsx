@@ -41,7 +41,7 @@ export function Section({
       <div className="mx-auto max-w-[1180px]">
         <div className="max-w-3xl">
           {eyebrow && <p className={clsx("mb-3 text-[13px] font-semibold uppercase tracking-[0.14em]", tone === "forest" ? "text-sage" : "text-growth-ink")}>{eyebrow}</p>}
-          <h2 id={id ? `${id}-title` : undefined} className={clsx("text-[32px] font-semibold leading-[1.1] tracking-[-0.025em] sm:text-[46px]", tone === "forest" || tone === "obsidian" ? "text-ivory" : "text-obsidian")}>
+          <h2 id={id ? `${id}-title` : undefined} className={clsx("text-[32px] font-semibold leading-[1.1] tracking-[-0.025em] [text-wrap:balance] sm:text-[46px]", tone === "forest" || tone === "obsidian" ? "text-ivory" : "text-obsidian")}>
             {title}
           </h2>
           {intro && <p className={clsx("mt-5 max-w-2xl text-[18px] leading-relaxed", tone === "forest" || tone === "obsidian" ? "text-sage" : "text-ink-soft")}>{intro}</p>}

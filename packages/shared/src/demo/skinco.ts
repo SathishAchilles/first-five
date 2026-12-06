@@ -175,7 +175,10 @@ export interface DemoProblem {
   /** Sessions that showed the problem's evidence pool (the "of N" in "9 of 40"). */
   outOf: number;
   completedAnyway: number;
+  /** What shoppers said on the in-page question, word for word. */
   quotes: string[];
+  /** What shoppers wrote in the short after-visit question: different words, same meaning. */
+  afterVisit: string[];
   evidenceStrength: "inconclusive" | "limited" | "supported";
 }
 
@@ -190,6 +193,7 @@ const problems: DemoProblem[] = [
     outOf: 40,
     completedAnyway: 1,
     quotes: ["I couldn't find whether it's fragrance-free.", "Is there any fragrance in this?", "Where's the full ingredient list?", "Does it have essential oils?"],
+    afterVisit: ["Wanted to check it was fragrance-free and couldn't.", "Couldn't tell if there's fragrance in it, so I left.", "I needed the full ingredients for my sensitive skin.", "Not sure it suits my skin without the ingredient list."],
     evidenceStrength: "supported",
   },
   {
@@ -202,6 +206,7 @@ const problems: DemoProblem[] = [
     outOf: 30,
     completedAnyway: 1,
     quotes: ["Delivery cost too high.", "$6 delivery on a $28 cream?", "I didn't see delivery until checkout."],
+    afterVisit: ["The delivery charge put me off.", "Didn't expect to pay for delivery.", "Delivery showed up too late in checkout."],
     evidenceStrength: "supported",
   },
   {
@@ -214,6 +219,7 @@ const problems: DemoProblem[] = [
     outOf: 50,
     completedAnyway: 0,
     quotes: ["Just looking for now.", "I'll come back later.", "Saving this for payday."],
+    afterVisit: ["Only having a look today.", "Might buy it another time.", "Not ready to buy yet."],
     evidenceStrength: "limited",
   },
   {
@@ -226,6 +232,7 @@ const problems: DemoProblem[] = [
     outOf: 50,
     completedAnyway: 0,
     quotes: ["I thought this was a serum.", "The ad looked like a glow serum."],
+    afterVisit: ["I was expecting a serum from the ad.", "Not the product I thought the ad showed."],
     evidenceStrength: "limited",
   },
   {
@@ -238,6 +245,7 @@ const problems: DemoProblem[] = [
     outOf: 120,
     completedAnyway: 1,
     quotes: ["$28 is a lot for 50 ml.", "Is there a smaller size to try?"],
+    afterVisit: ["Too much to spend on something I haven't tried.", "I'd try a smaller size first."],
     evidenceStrength: "limited",
   },
   {
@@ -250,6 +258,7 @@ const problems: DemoProblem[] = [
     outOf: 120,
     completedAnyway: 1,
     quotes: ["Can I use it with retinol?"],
+    afterVisit: ["Wasn't sure how it fits with my other products."],
     evidenceStrength: "inconclusive",
   },
 ];
@@ -482,8 +491,17 @@ export interface DemoSession {
   startedHoursAgo: number;
   durationSec: number;
   events: DemoSessionEvent[];
+  /** The answer to the in-page question (also recorded in the events), if one was given. */
   feedback: string | null;
+  /** The answer to the after-visit question, if the shopper wrote one. Never a copy of the in-page answer. */
+  afterVisit: string | null;
 }
+
+/** After-visit answers from some shoppers who bought without a problem. */
+export const NEUTRAL_AFTER_VISIT = ["Easy, found what I needed.", "Quick and simple.", "Straightforward, no problems."] as const;
+
+/** Event offsets (seconds) for the featured shopper; they match VELORA.storyJourney. */
+const STORY_OFFSETS = { ingredients: 31, reviews: 84, ingredientsAgain: 118, asked: 130, answered: 140 } as const;
 
 const SOURCE_BY_CHANNEL: Record<string, Pick<DemoSession, "utm" | "referrerDomain" | "hasGclid" | "hasFbclid">> = {
   instagram_ads: { utm: { source: "instagram", medium: "paid_social", campaign: "dry_skin_winter" }, referrerDomain: "instagram.com", hasGclid: false, hasFbclid: true },
@@ -531,6 +549,8 @@ function buildSessions(): DemoSession[] {
   }
   slots.unshift(featured);
   const quoteUse: Record<string, number> = {};
+  const afterUse: Record<string, number> = {};
+  let neutralUse = 0;
   return slots.map((slot, index) => {
     const problem = slot.problem ? problems.find((p) => p.key === slot.problem)! : null;
     let quote: string | null = null;
@@ -577,6 +597,28 @@ function buildSessions(): DemoSession[] {
       events.push({ name: "ff_page_viewed", offsetSec: t, path: "/order/confirmed" });
       events.push({ name: "ff_goal_reached", offsetSec: t, path: "/order/confirmed" });
     }
+    let afterVisit: string | null = null;
+    if (problem) {
+      const n = afterUse[problem.key] ?? 0;
+      afterUse[problem.key] = n + 1;
+      afterVisit = problem.afterVisit[n % problem.afterVisit.length]!;
+    } else if (slot.completed && index % 3 === 0) {
+      afterVisit = NEUTRAL_AFTER_VISIT[neutralUse++ % NEUTRAL_AFTER_VISIT.length]!;
+    }
+    if (index === 0) {
+      // The featured shopper follows the walkthrough timeline exactly.
+      const o = STORY_OFFSETS;
+      events.length = 0;
+      events.push(
+        { name: "ff_page_viewed", offsetSec: 0, path: PRODUCT_PATH },
+        { name: "ff_element_clicked", offsetSec: o.ingredients, path: PRODUCT_PATH, elementKey: "tab-ingredients", label: "Ingredients" },
+        { name: "ff_element_clicked", offsetSec: o.reviews, path: PRODUCT_PATH, elementKey: "tab-reviews", label: "Reviews" },
+        { name: "ff_element_clicked", offsetSec: o.ingredientsAgain, path: PRODUCT_PATH, elementKey: "tab-ingredients", label: "Ingredients" },
+        { name: "ff_prompt_shown", offsetSec: o.asked, path: PRODUCT_PATH, prompt: { trigger: "back_and_forth", stepIndex: 0 } },
+        { name: "ff_prompt_answered", offsetSec: o.answered, path: PRODUCT_PATH, prompt: { trigger: "back_and_forth", stepIndex: 0, answer: quote! } },
+      );
+      t = o.answered;
+    }
     return {
       index,
       label: `Shopper ${String(index + 1).padStart(3, "0")}`,
@@ -588,6 +630,7 @@ function buildSessions(): DemoSession[] {
       durationSec: t + 5,
       events,
       feedback: quote,
+      afterVisit,
     };
   });
 }

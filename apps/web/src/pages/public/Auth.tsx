@@ -9,7 +9,7 @@ import { useAuth } from "../../lib/auth";
 
 function AuthShell({ title, subtitle, children, footer }: { title: string; subtitle?: ReactNode; children: ReactNode; footer: ReactNode }) {
   useEffect(() => {
-    document.title = `${title} — First Five`;
+    document.title = `${title} | First Five`;
   }, [title]);
   return (
     <div className="flex min-h-screen flex-col items-center bg-canvas px-4 py-10 sm:py-16">
@@ -79,7 +79,7 @@ export function LoginPage() {
         <Button type="submit" className="w-full" loading={loading}>
           Log in
         </Button>
-        <p className="text-center text-xs text-ink-muted">Forgot your password? Password reset by email isn't available yet — contact the First Five team.</p>
+        <p className="text-center text-xs text-ink-muted">Forgot your password? Password reset by email isn't available yet. Contact the First Five team.</p>
       </form>
     </AuthShell>
   );

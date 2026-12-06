@@ -111,6 +111,10 @@ test.describe("For judges walkthrough", () => {
     await expect(actions.locator("[data-recommended]")).toContainText("Review the ads");
     await page.getByRole("radio", { name: /smaller trial size/ }).click();
     await expect(actions.locator("[data-recommended]")).toContainText("Review the offer");
+    // Explain the selected finding with AI (falls back to a summary of the evidence).
+    await page.getByRole("button", { name: "Explain this with AI" }).click();
+    await expect(page.getByTestId("explain-source")).toHaveText(/Written by First Five AI \(Claude\) from this evidence|Summary from the evidence/, { timeout: 30_000 });
+    await expect(page.getByTestId("explain-ai")).toContainText(/\w{20,}|\w+ \w+ \w+/);
 
     // 6. Before and after, then create and approve the experiment via the real API.
     await cont(page).click();
@@ -128,6 +132,8 @@ test.describe("For judges walkthrough", () => {
     await expect(page.getByTestId("recommendation")).toHaveText("Keep testing. The gap could still be chance.");
     await expect(page.getByText(/^Simulated results/)).toHaveCount(1);
     await expect(page.getByTestId("judge-your-experiment")).toContainText("Waiting for results");
+    await expect(page.getByTestId("judge-your-experiment")).toContainText("Your experiment tests the same idea. The sample test below has been running for 9 days.");
+    await expect(page.getByTestId("judge-your-experiment")).toContainText("purchase conversion");
     await page.getByRole("radio", { name: "Keep testing" }).click();
     await expect(page.getByText("Same as First Five.", { exact: false })).toBeVisible();
     await expectPlainCopy(page);
@@ -146,7 +152,8 @@ test.describe("For judges walkthrough", () => {
     await expectStep(page, 3);
     await page.getByRole("navigation", { name: "Walkthrough steps" }).getByRole("button", { name: "Step 8: Explore First Five" }).click();
     await expectStep(page, 8);
-    await page.getByRole("button", { name: "Restart the walkthrough" }).click();
+    await expect(page.getByRole("button", { name: "Start the walkthrough over", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Restart the walkthrough", exact: true }).click();
     await expectStep(page, 1);
 
     // Explore the product reaches the app.

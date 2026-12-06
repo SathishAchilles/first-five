@@ -6,6 +6,7 @@ import { Link, useParams } from "react-router-dom";
 import { FeedbackBadge, SessionBadge } from "../../components/status";
 import { Alert, Card, CardHeader, ErrorState, Pill, Spinner } from "../../components/ui";
 import { api, errorMessage } from "../../lib/api";
+import { useAuth } from "../../lib/auth";
 import { formatDateTime, formatDuration } from "../../lib/format";
 import { pathLabel } from "../../lib/platform";
 import { describeEvent } from "./TestParticipants";
@@ -15,6 +16,8 @@ export function SessionDetailPage({ apiPath, backTo }: { apiPath?: string; backT
   const { sessionId, id } = useParams();
   const path = apiPath ?? `/api/sessions/${sessionId}/details`;
   const q = useQuery({ queryKey: ["session", path], queryFn: () => api<SessionDetail>(path) });
+  const { me } = useAuth();
+  const isGuest = Boolean(me?.user.isGuest);
   if (q.isLoading) return <Spinner />;
   if (q.error) return <ErrorState message={errorMessage(q.error)} />;
   const s = q.data!;
@@ -23,9 +26,11 @@ export function SessionDetailPage({ apiPath, backTo }: { apiPath?: string; backT
 
   return (
     <div className="space-y-6">
-      <Link to={backTo ?? `/app/tests/${id}/participants`} className="text-sm text-ink-muted hover:text-ink">
-        ← {backTo ? "Back to client" : "All participants"}
-      </Link>
+      {!isGuest && (
+        <Link to={backTo ?? `/app/tests/${id}/participants`} className="text-sm text-ink-muted hover:text-ink">
+          ← {backTo ? "Back to client" : "All shoppers"}
+        </Link>
+      )}
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="text-xl font-semibold">{s.participantLabel}</h2>
         <SessionBadge status={s.status} />
@@ -41,12 +46,12 @@ export function SessionDetailPage({ apiPath, backTo }: { apiPath?: string; backT
         <Metric label={s.status === "completed" ? "Time to complete" : "Time spent"} value={formatDuration(s.timeToGoalMs ?? s.durationMs)} />
         <Metric label="Clicks" value={String(s.clickCount)} sub={s.repeatedInteractions ? `${s.repeatedInteractions} repeated` : undefined} />
         <Metric label={`${pathLabel(s.platform)}s visited`} value={String(s.pagesVisited)} sub={s.backtracks ? `Went back ${s.backtracks}×` : undefined} />
-        <Metric label="How it ended" value={s.finalReason ? FINAL_REASON_LABELS[s.finalReason] ?? s.finalReason : "In progress"} small />
+        <Metric label="How it ended" value={s.finalReason ? FINAL_REASON_LABELS[s.finalReason] ?? humanize(s.finalReason) : "In progress"} small />
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <Card>
-          <CardHeader title="Timeline" description={`Started ${formatDateTime(s.startedAt)} · Deadline ${formatDateTime(s.deadlineAt)}`} />
+          <CardHeader title="Timeline" description={isGuest ? `Started ${formatDateTime(s.startedAt)}` : `Started ${formatDateTime(s.startedAt)} · Deadline ${formatDateTime(s.deadlineAt)}`} />
           {timeline.length === 0 ? (
             <p className="p-6 text-sm text-ink-muted">We didn't receive any activity from the {s.platform === "web" ? "website" : "app"} for this attempt.</p>
           ) : (
@@ -125,7 +130,7 @@ export function SessionDetailPage({ apiPath, backTo }: { apiPath?: string; backT
               </div>
             )}
             {answered.length === 0 && s.inTaskAnswers.length === 0 && (
-              <p className="text-sm text-ink-muted">{s.status === "dropped" ? "Reason unknown — this participant didn't leave feedback." : "We don't have an explanation from this participant."}</p>
+              <p className="text-sm text-ink-muted">{s.status === "dropped" ? "Reason unknown. This shopper didn't leave feedback." : "We don't have an explanation from this shopper."}</p>
             )}
             {s.feedback.map((f) => (
               <div key={f.questionKey}>
@@ -168,4 +173,10 @@ function Metric({ label, value, sub, small }: { label: string; value: string; su
       {sub && <div className="text-sm text-ink-muted">{sub}</div>}
     </div>
   );
+}
+
+/** Readable fallback for an end reason without a label, e.g. "gave_up" becomes "Gave up". */
+function humanize(key: string) {
+  const t = key.replace(/_/g, " ");
+  return t[0]!.toUpperCase() + t.slice(1);
 }

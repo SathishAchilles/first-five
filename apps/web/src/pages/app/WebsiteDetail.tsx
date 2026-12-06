@@ -1,4 +1,4 @@
-import { INTEGRATION_STATUS_HELP, type ConnectionCheck, type DiscoveryResponse, type ProjectDetail, type SetupLaunchResponse, type StudySummary } from "@firstfive/shared";
+import { INTEGRATION_STATUS_HELP, type ConnectionCheck, type CustomerFeedbackResponse, type SessionListItem, type DiscoveryResponse, type ProjectDetail, type SetupLaunchResponse, type StudySummary } from "@firstfive/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ExternalLink, FileSearch, MousePointerClick, Plus, RefreshCw, Smartphone, Trash2 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
@@ -8,7 +8,8 @@ import { OpportunitiesTab } from "./Opportunities";
 import { ExperimentsTab } from "./Experiments";
 import { CustomerFeedbackTab } from "./CustomerFeedback";
 import { OverviewTab } from "./Overview";
-import { IntegrationBadge, StudyBadge } from "../../components/status";
+import { IntegrationBadge } from "../../components/status";
+import { SampleDataNote } from "../../components/demo";
 import {
   Alert,
   Button,
@@ -27,7 +28,7 @@ import {
   Tabs,
 } from "../../components/ui";
 import { api, del, errorMessage, fieldErrors, post } from "../../lib/api";
-import { formatDateTime, hostOf, timeAgo } from "../../lib/format";
+import { formatDateTime, formatDuration, hostOf, timeAgo } from "../../lib/format";
 import { PLATFORM_LABELS, isUnstableElementKey, pathLabel } from "../../lib/platform";
 
 export function WebsiteDetailPage() {
@@ -39,11 +40,14 @@ export function WebsiteDetailPage() {
   return (
     <>
       <PageHeader
-        eyebrow={<Link to="/app/websites" className="hover:text-ink">← Stores</Link>}
+        eyebrow={p.isSample ? undefined : <Link to="/app/websites" className="hover:text-ink">← Stores</Link>}
         title={p.name}
         description={
           <span className="inline-flex flex-wrap items-center gap-2">
-            {p.app ? (
+            {p.isSample ? (
+              // The sample store's address is fictional, so it isn't a link.
+              <span>{hostOf(p.websiteUrl)}</span>
+            ) : p.app ? (
               <span className="inline-flex items-center gap-1">
                 <Smartphone className="h-3.5 w-3.5" aria-hidden /> {PLATFORM_LABELS[p.platform]} · <code className="font-mono text-[13px]">{p.app.appId}</code>
               </span>
@@ -52,7 +56,7 @@ export function WebsiteDetailPage() {
                 {hostOf(p.websiteUrl)} <ExternalLink className="h-3.5 w-3.5" aria-hidden />
               </a>
             )}
-            <IntegrationBadge status={p.integrationStatus} />
+            {p.isSample ? <Pill>Sample store</Pill> : <IntegrationBadge status={p.integrationStatus} />}
           </span>
         }
         action={
@@ -63,12 +67,14 @@ export function WebsiteDetailPage() {
           ) : undefined
         }
       />
+      {/* The sample store is the only store a guest sees, so the top navigation is its one navigation. */}
+      {!p.isSample && (
       <div className="mb-6">
         <Tabs
           tabs={[
             { to: `/app/websites/${p.id}/overview`, label: "Overview" },
             { to: `/app/websites/${p.id}/acquisition`, label: "Acquisition" },
-            { to: `/app/websites/${p.id}/tests`, label: "Shopper journeys", count: p.studyCount },
+            { to: `/app/websites/${p.id}/tests`, label: "Shopper journeys" },
             { to: `/app/websites/${p.id}/feedback`, label: "Customer feedback" },
             { to: `/app/websites/${p.id}/opportunities`, label: "Opportunities" },
             { to: `/app/websites/${p.id}/experiments`, label: "Experiments" },
@@ -83,11 +89,12 @@ export function WebsiteDetailPage() {
           ]}
         />
       </div>
+      )}
       <Routes>
         <Route index element={p.isSample ? <Navigate to="overview" replace /> : <InstallTab project={p} />} />
         <Route path="overview" element={<OverviewTab project={p} />} />
         <Route path="journey" element={p.isSample ? <Navigate to="../overview" replace /> : <JourneyTab project={p} />} />
-        <Route path="tests" element={<WebsiteTestsTab project={p} />} />
+        <Route path="tests" element={<ShopperJourneysTab project={p} />} />
         <Route path="acquisition" element={<AcquisitionTab project={p} />} />
         <Route path="feedback" element={<CustomerFeedbackTab project={p} />} />
         <Route path="opportunities" element={<OpportunitiesTab project={p} />} />
@@ -326,39 +333,89 @@ function JourneyTab({ project: p }: { project: ProjectDetail }) {
   );
 }
 
-function WebsiteTestsTab({ project: p }: { project: ProjectDetail }) {
-  const q = useQuery({ queryKey: ["project-studies", p.id], queryFn: () => api<{ studies: StudySummary[] }>(`/api/projects/${p.id}/studies`) });
-  if (q.isLoading) return <Spinner />;
-  if (q.error) return <ErrorState message={errorMessage(q.error)} />;
-  const studies = q.data!.studies;
-  if (!studies.length) {
+const PAGE_SIZE = 20;
+
+/** Every shopper visit we followed on this store, newest study first, each linking to its timeline. */
+function ShopperJourneysTab({ project: p }: { project: ProjectDetail }) {
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  const studies = useQuery({ queryKey: ["project-studies", p.id], queryFn: () => api<{ studies: StudySummary[] }>(`/api/projects/${p.id}/studies`) });
+  const ids = studies.data?.studies.map((s) => s.id) ?? [];
+  const sessions = useQuery({
+    queryKey: ["project-sessions", p.id, ids.join(",")],
+    enabled: ids.length > 0,
+    queryFn: async () => {
+      const lists = await Promise.all(ids.map((id) => api<{ sessions: (SessionListItem & { channel?: string | null })[] }>(`/api/studies/${id}/sessions`)));
+      return lists.flatMap((l, i) => l.sessions.map((s) => ({ ...s, studyId: ids[i]! })));
+    },
+  });
+  const feedback = useQuery({ queryKey: ["feedback", p.id], queryFn: () => api<CustomerFeedbackResponse>(`/api/projects/${p.id}/feedback`) });
+
+  if (studies.isLoading || (ids.length > 0 && sessions.isLoading)) return <Spinner />;
+  const failed = studies.error ?? sessions.error;
+  if (failed) return <ErrorState message={errorMessage(failed)} onRetry={() => (studies.error ? studies.refetch() : sessions.refetch())} />;
+  const rows = (sessions.data ?? []).filter((s) => !s.isRepeat && s.status !== "invalid");
+  if (!rows.length) {
     return (
       <Card>
         <EmptyState
           icon={Plus}
           title="No shopper journeys yet"
           description="Choose one important task, like finding a product and buying it, and invite shoppers to try it."
-          action={<LinkButton to={`/app/tests/new?website=${p.id}`}>Set up a test</LinkButton>}
+          action={p.isSample ? undefined : <LinkButton to={`/app/tests/new?website=${p.id}`}>Set up a test</LinkButton>}
         />
       </Card>
     );
   }
+  // Channel and the first answer come from the feedback list, joined on the session.
+  const bySession = new Map<string, { channel: string | null; answer: string | null }>();
+  for (const i of feedback.data?.items ?? []) {
+    const cur = bySession.get(i.sessionId);
+    if (!cur) bySession.set(i.sessionId, { channel: i.channel, answer: i.answer });
+    else if (!cur.channel && i.channel) cur.channel = i.channel;
+  }
+  const sorted = [...rows].sort((a, b) => a.participantLabel.localeCompare(b.participantLabel, undefined, { numeric: true }));
+  const bought = rows.filter((s) => s.status === "completed").length;
   return (
-    <Card>
-      <ul className="divide-y divide-line">
-        {studies.map((s) => (
-          <li key={s.id}>
-            <Link to={`/app/tests/${s.id}`} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-none sm:px-6">
-              <span className="font-medium">{s.name}</span>
-              <span className="flex items-center gap-3 text-sm text-ink-muted">
-                {s.participantCount} of {s.participantLimit} shoppers
-                <StudyBadge status={s.status} />
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </Card>
+    <div className="space-y-4">
+      {p.isSample && <SampleDataNote />}
+      <Card>
+        <CardHeader
+          title="Journeys we followed"
+          description={`${rows.length} shoppers agreed to share their visit, and ${bought} of them bought. They chose to take part, so their purchase rate is not the store's conversion rate.`}
+        />
+        <ul className="divide-y divide-line">
+          {sorted.slice(0, limit).map((s) => {
+            const extra = bySession.get(s.id);
+            const channel = s.channel ?? extra?.channel ?? null;
+            const answer = extra?.answer ?? null;
+            const done = s.status === "completed";
+            return (
+              <li key={s.id}>
+                <Link
+                  to={`/app/tests/${s.studyId}/participants/${s.id}`}
+                  className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-5 py-3 hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-none sm:grid sm:grid-cols-[9rem_10rem_6rem_5rem_1fr] sm:gap-3 sm:px-6"
+                >
+                  <span className="font-medium text-ink">{s.participantLabel}</span>
+                  <span className="text-sm text-ink-soft">{channel ?? "Channel not known"}</span>
+                  <span>
+                    <Pill tone={done ? "success" : s.status === "pending" ? "neutral" : "warning"}>{done ? "Bought" : s.status === "pending" ? "Still shopping" : "Left"}</Pill>
+                  </span>
+                  <span className="text-sm tabular-nums text-ink-soft">{formatDuration(s.durationMs)}</span>
+                  <span className="w-full truncate text-sm text-ink-muted sm:w-auto">{answer ? `“${answer}”` : "No answer"}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+        {sorted.length > limit && (
+          <div className="border-t border-line px-5 py-3 sm:px-6">
+            <Button variant="secondary" size="sm" onClick={() => setLimit((n) => n + PAGE_SIZE)}>
+              Show more ({sorted.length - limit} left)
+            </Button>
+          </div>
+        )}
+      </Card>
+    </div>
   );
 }
 

@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Info } from "lucide-react";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { errorMessage, post } from "../lib/api";
+import { ApiError, errorMessage, post } from "../lib/api";
 import { useAuth } from "../lib/auth";
 
 /** Inline label for any screen showing the VELORA sample store. */
@@ -20,7 +20,7 @@ export function SampleDataNote({ simulated = false }: { simulated?: boolean }) {
   );
 }
 
-/** Shown on every app screen in a guest workspace: sample-data label, Reset Demo, tour and builder sign-in. */
+/** Shown on every app screen in a guest workspace: sample-data label, Reset sample store and the guided walkthrough. */
 export function DemoBanner() {
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -31,10 +31,16 @@ export function DemoBanner() {
     onSuccess: async () => {
       setConfirming(false);
       setDone(true);
-      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
+      // Refetch everything the guest is looking at so their old edits disappear straight away.
+      await qc.resetQueries({ predicate: (q) => q.queryKey[0] !== "me" });
       navigate("/app");
     },
   });
+  const resetError = reset.error
+    ? reset.error instanceof ApiError && reset.error.status === 429
+      ? "Too many resets this hour. Try again later."
+      : `The sample store wasn't reset. ${errorMessage(reset.error)}`
+    : null;
   return (
     <div className="border-b border-sage bg-ivory" role="region" aria-label="Sample store">
       <div className="mx-auto flex max-w-content flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 text-sm sm:px-6">
@@ -42,30 +48,27 @@ export function DemoBanner() {
           {SAMPLE_DATA_LABEL}
         </span>
         <span className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1">
-          {done && !confirming && <span className="text-growth-ink" role="status">Demo reset.</span>}
+          {done && !confirming && <span className="font-medium text-growth-ink" role="status">Sample store reset.</span>}
           {confirming ? (
-            <span className="inline-flex items-center gap-2" role="group" aria-label="Confirm reset">
+            <span className="inline-flex flex-wrap items-center gap-2" role="group" aria-label="Confirm reset">
               <span className="text-ink-soft">Undo all your changes?</span>
               <button type="button" className="rounded-md bg-forest px-2.5 py-1 font-medium text-white hover:bg-forest-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" onClick={() => reset.mutate()} disabled={reset.isPending}>
                 {reset.isPending ? "Resetting…" : "Yes, reset"}
               </button>
-              <button type="button" className="rounded-md px-2 py-1 text-ink-soft hover:bg-sage-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" onClick={() => setConfirming(false)}>
+              <button type="button" className="rounded-md px-2 py-1 text-ink-soft hover:bg-sage-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" onClick={() => { setConfirming(false); reset.reset(); }}>
                 Cancel
               </button>
             </span>
           ) : (
-            <button type="button" className="rounded-md px-2 py-1 font-medium text-forest hover:bg-sage-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" onClick={() => { setDone(false); setConfirming(true); }}>
-              Reset demo
+            <button type="button" className="rounded-md px-2 py-1 font-medium text-forest hover:bg-sage-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" onClick={() => { setDone(false); reset.reset(); setConfirming(true); }}>
+              Reset sample store
             </button>
           )}
           <Link to="/judge" className="rounded-md px-2 py-1 font-medium text-forest hover:bg-sage-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
             Guided walkthrough
           </Link>
-          <Link to="/login" className="rounded-md px-2 py-1 font-medium text-forest hover:bg-sage-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-            Builder sign in
-          </Link>
         </span>
-        {reset.error && <p className="w-full text-danger" role="alert">{errorMessage(reset.error)}</p>}
+        {resetError && <p className="w-full text-danger" role="alert">{resetError}</p>}
       </div>
     </div>
   );

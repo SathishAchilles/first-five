@@ -317,7 +317,7 @@ export function KeyValue({ items }: { items: { label: string; value: ReactNode }
 
 export function Tabs({ tabs }: { tabs: { to: string; label: string; end?: boolean; count?: number }[] }) {
   return (
-    <nav className="-mb-px flex gap-1 overflow-x-auto border-b border-line" aria-label="Sections">
+    <nav className="-mb-px flex flex-wrap gap-x-1 border-b border-line" aria-label="Sections">
       {tabs.map((t) => (
         <NavLink
           key={t.to}

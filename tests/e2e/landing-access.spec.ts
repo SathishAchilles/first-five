@@ -54,14 +54,25 @@ test("landing page: sections in order, nav and links, honest labels, no access g
   await expect(page.locator("#test").getByText("Simulated", { exact: true })).toBeVisible();
   await expect(page.locator("#test")).toContainText("2.4%");
   await expect(page.locator("#test")).toContainText("3.0%");
-  await expect(page.locator("#test")).toContainText("Keep testing. More evidence is needed.");
+  await expect(page.locator("#test")).toContainText("Keep testing. The gap could still be chance.");
+  await expect(page.locator("#test")).toContainText("1,000 of 2,000 shoppers per version so far");
+  await expect(page.locator("#test")).toContainText("Purchase conversion");
+  // Who it's for, and what the AI does
+  await expect(hero).toContainText("Built for established online stores that advertise every month, starting with Shopify.");
+  await expect(page.locator("#how")).toContainText("First Five's AI");
+  await expect(page.locator("#product")).toContainText("asks one optional question on the page");
+  await expect(page.locator("#product")).toContainText("sensitive-skin shoppers showed the same pattern");
+  // Capabilities: five tiles, website changes and experiments merged
+  await expect(caps.getByRole("link")).toHaveCount(5);
+  await expect(caps.getByRole("link", { name: /Website changes and experiments/ })).toHaveAttribute("href", "/app/experiments");
   // Copy rules
   const text = await page.locator("main").innerText();
   expect(text).not.toContain("\u2014");
   expect(text).not.toMatch(/TODO|lorem|placeholder|₹|waitlist|Skin & Co/i);
   // Interactive sections
   const shoppers = page.locator("#shoppers");
-  await shoppers.getByRole("tab", { name: "Creator referral" }).click();
+  for (const name of ["Instagram ad", "Google search"]) await expect(shoppers.getByRole("tab", { name })).toBeVisible();
+  await shoppers.getByRole("tab", { name: "Creator video" }).click();
   await expect(shoppers.getByRole("tabpanel")).toContainText("Delivery cost was a surprise");
   const decide = page.locator("#decide");
   await decide.getByRole("tab", { name: /The offer is unsuitable/ }).click();
@@ -69,7 +80,7 @@ test("landing page: sections in order, nav and links, honest labels, no access g
   const variations = page.locator("#variations");
   await variations.getByRole("tab", { name: "Creator video" }).click();
   await expect(variations).toContainText("Free on orders over $40");
-  await variations.getByRole("button", { name: /Showing the proposed version/ }).click();
+  await variations.getByRole("button", { name: /Showing the proposed page/ }).click();
   await expect(variations).not.toContainText("Free on orders over $40");
   expect(errors).toEqual([]);
 });
@@ -88,10 +99,11 @@ test("calculator uses percentage points, shows the relative equivalent and rejec
   await expect(calc).toContainText("+108");
   await expect(calc).toContainText("+$3,672");
   await expect(calc).toContainText("+0.6 percentage points, the same as a 25% relative improvement");
-  await expect(calc).not.toContainText("Potential additional contribution");
-  await calc.getByLabel(/Contribution margin/).fill("40");
+  await expect(calc.getByLabel(/Contribution margin/)).toHaveValue("40");
   await expect(calc).toContainText("Potential additional contribution");
-  await expect(calc).toContainText("+$1,468.80");
+  await expect(calc).toContainText("+$1,469");
+  await calc.getByLabel(/Contribution margin/).fill("");
+  await expect(calc).not.toContainText("Potential additional contribution");
   await expect(calc).toContainText("doesn't mean this will happen");
   await calc.getByLabel("Current purchase rate (%)").fill("120");
   await expect(calc.getByRole("alert")).toContainText("between 0 and 100");

@@ -1,4 +1,4 @@
-import type { ProjectSummary, StudySummary } from "@firstfive/shared";
+import type { ProjectSummary } from "@firstfive/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Navigate } from "react-router-dom";
 import { ErrorState, Spinner } from "../../components/ui";
@@ -20,17 +20,10 @@ export function FirstProjectTab({ tab }: { tab: WorkspaceTab }) {
   return <Navigate to={target ? `/app/websites/${target.id}/${tab}` : "/app/websites"} replace />;
 }
 
-/** Shopper journeys: straight to the sessions when the store has one study, otherwise the study list. */
+/** Shopper journeys: the list of followed shopper visits on the store (the sample store first). */
 export function ShopperJourneysRedirect() {
   const { q, target } = useFirstProject();
-  const studies = useQuery({
-    queryKey: ["project-studies", target?.id],
-    queryFn: () => api<{ studies: StudySummary[] }>(`/api/projects/${target!.id}/studies`),
-    enabled: Boolean(target),
-  });
-  if (q.isLoading || (target && studies.isLoading)) return <Spinner />;
-  if (q.error || studies.error) return <ErrorState message={errorMessage(q.error ?? studies.error)} onRetry={() => (q.error ? q.refetch() : studies.refetch())} />;
-  const list = studies.data?.studies ?? [];
-  if (!target) return <Navigate to="/app/websites" replace />;
-  return <Navigate to={list.length === 1 ? `/app/tests/${list[0]!.id}/participants` : "/app/tests"} replace />;
+  if (q.isLoading) return <Spinner />;
+  if (q.error) return <ErrorState message={errorMessage(q.error)} onRetry={() => q.refetch()} />;
+  return <Navigate to={target ? `/app/websites/${target.id}/tests` : "/app/websites"} replace />;
 }

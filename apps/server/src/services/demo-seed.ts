@@ -24,7 +24,7 @@ function metricsOf(sessions: readonly DemoSession[]): StudyMetrics {
   const median = durations.length ? (durations.length % 2 ? durations[mid]! : Math.round((durations[mid - 1]! + durations[mid]!) / 2)) : null;
   const n = sessions.length;
   const rate = (num: number, den: number) => ({ numerator: num, denominator: den, percent: den ? Math.round((num / den) * 100) : null });
-  const withFeedback = sessions.filter((s) => s.feedback).length;
+  const withFeedback = sessions.filter((s) => s.afterVisit).length;
   return {
     attempts: n,
     uniqueParticipants: n,
@@ -56,11 +56,13 @@ export async function seedDemoWorkspace(tx: Tx, userId: string, now = new Date()
       description: `${d.tagline} Sample store: all data is fictional.`,
       websiteUrl: d.websiteUrl,
       canonicalOrigin: origin,
+      // "connected" only so the sample study can be opened like a real one; the UI shows
+      // isSample stores as "Sample store", and no SDK version or config ping is claimed.
       integrationStatus: "connected",
       isSample: true,
-      lastSdkVersion: "0.3.0",
+      lastSdkVersion: null,
       firstConnectedAt: at(oldest + 48),
-      lastConfigPingAt: at(2),
+      lastConfigPingAt: null,
       lastActivityAt: at(2),
       createdAt: at(oldest + 72),
       origins: { create: { origin, verifiedAt: at(oldest + 48) } },
@@ -171,7 +173,7 @@ export async function seedDemoWorkspace(tx: Tx, userId: string, now = new Date()
       verifiedGoalEventId: goalEventId,
       finalizedAt: endAt,
       finalReason: s.completed ? "goal_verified" : "gave_up",
-      feedbackStatus: s.feedback ? "submitted" : "skipped",
+      feedbackStatus: s.afterVisit ? "submitted" : "skipped",
       acquisitionChannel: s.channel,
       utmSource: s.utm?.source ?? null,
       utmMedium: s.utm?.medium ?? null,
@@ -181,7 +183,7 @@ export async function seedDemoWorkspace(tx: Tx, userId: string, now = new Date()
       referrerDomain: s.referrerDomain,
       createdAt: startedAt,
     });
-    if (s.feedback) {
+    if (s.afterVisit) {
       const q1 = randomUUID();
       const q2 = randomUUID();
       const answeredAt = new Date(endAt.getTime() + 30_000);
@@ -191,7 +193,7 @@ export async function seedDemoWorkspace(tx: Tx, userId: string, now = new Date()
       );
       responses.push(
         { studySessionId: sessionId, questionId: q1, status: "answered", choice: s.completed ? "3" : "2", submittedAt: answeredAt },
-        { studySessionId: sessionId, questionId: q2, status: "answered", text: s.feedback, submittedAt: answeredAt },
+        { studySessionId: sessionId, questionId: q2, status: "answered", text: s.afterVisit, submittedAt: answeredAt },
       );
     }
   }

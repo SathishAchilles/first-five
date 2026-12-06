@@ -56,7 +56,7 @@ export function WaitlistPage() {
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((s) => ({ ...s, [k]: e.target.value }));
 
   useEffect(() => {
-    document.title = "Join the waitlist — First Five";
+    document.title = "Join the waitlist | First Five";
   }, []);
 
   const submit = async (e: FormEvent) => {
@@ -158,14 +158,14 @@ function useOffer() {
   return useQuery({ queryKey: ["offer"], queryFn: () => api<{ offer: PaidOffer }>("/api/billing/offer").then((r) => r.offer) });
 }
 
-const INCLUDED = ["One website and one key user journey", "Up to five invited participants — you recruit them", "Task outcomes and post-task feedback", "Individual participant views", "One consolidated AI research report"];
+const INCLUDED = ["One website and one key user journey", "Up to five invited participants, recruited by you", "Task outcomes and post-task feedback", "Individual participant views", "One consolidated AI research report"];
 
 export function AccessPage() {
   const { me } = useAuth();
   const offer = useOffer();
   useEffect(() => {
     track("access_page_viewed");
-    document.title = "Get access — First Five";
+    document.title = "Get access | First Five";
   }, []);
   const o = offer.data;
   const hasAccess = me?.entitlement.status === "active";
@@ -253,7 +253,7 @@ const REDEEM_MESSAGES: Record<string, string> = {
   code_expired: "This code has expired.",
   code_disabled: "This code is no longer active.",
   code_exhausted: "This code has already been fully used.",
-  already_redeemed: "You've already redeemed this code — its access is already on your account.",
+  already_redeemed: "You've already redeemed this code. Its access is already on your account.",
   rate_limited: "Too many attempts. Please wait a few minutes and try again.",
 };
 
@@ -265,7 +265,7 @@ export function RedeemPage() {
   const [done, setDone] = useState<{ credits: number } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   useEffect(() => {
-    document.title = "Redeem invitation code — First Five";
+    document.title = "Redeem invitation code | First Five";
   }, []);
 
   const submit = async (e: FormEvent) => {
@@ -392,7 +392,7 @@ export function CheckoutPage() {
             <p className="mt-3 text-[13px] text-ink-muted">
               One-time payment · No recurring charges. Total: {o.priceLabel}.{" "}
               {o.paymentMethod === "upi_manual"
-                ? "You'll pay by UPI from any UPI app. We confirm each payment by hand — your study credit appears once it's confirmed, usually within a few hours."
+                ? "You'll pay by UPI from any UPI app. We confirm each payment by hand. Your study credit appears once it's confirmed, usually within a few hours."
                 : "You'll pay on Pine Labs' secure page; card details never reach First Five."}
             </p>
             {o.environment === "uat" && (
@@ -534,7 +534,7 @@ export function PaymentStatusPage() {
         {q.data && (
           <p className="mt-5 border-t border-line pt-4 text-[12px] text-ink-muted">
             {q.data.planName} · {q.data.amountLabel}
-            {q.data.environment === "uat" && " · Test mode (sandbox) — not a real charge"}
+            {q.data.environment === "uat" && " · Test mode (sandbox), not a real charge"}
           </p>
         )}
       </Panel>
@@ -614,28 +614,25 @@ function UpiPayPanel({ order, onSubmitted }: { order: OrderStatusDto; onSubmitte
           {(p) => <Input {...p} inputMode="numeric" autoComplete="off" maxLength={14} placeholder="12 digits" className="font-mono tracking-wider" value={utr} onChange={(e) => setUtr(e.target.value)} />}
         </Field>
         <Button type="submit" size="lg" className="w-full" loading={submitting} disabled={utr.replace(/\s/g, "").length < 12}>
-          I've paid — submit
+          I've paid, submit
         </Button>
-        <p className="text-[12px] text-ink-muted">Your study credit is added only after we confirm the payment arrived. Don't pay twice — if something went wrong, contact the First Five team with your reference.</p>
+        <p className="text-[12px] text-ink-muted">Your study credit is added only after we confirm the payment arrived. Don't pay twice. If something went wrong, contact the First Five team with your reference.</p>
       </form>
     </>
   );
 }
 
-/* Legal drafts ---------------------------------------------------------------------------- */
+/* Legal pages ---------------------------------------------------------------------------- */
 
-function LegalDraft({ title, children }: { title: string; children: ReactNode }) {
+function LegalPage({ title, children }: { title: string; children: ReactNode }) {
   useEffect(() => {
-    document.title = `${title} — First Five`;
+    document.title = `${title} | First Five`;
   }, [title]);
   return (
     <FunnelShell wide>
       <Panel>
-        <Alert tone="warning" title="Draft — pending legal review">
-          This page is a plain-language draft written by the product team. It has not been reviewed by a lawyer and must be reviewed and approved before First Five
-          accepts live payments.
-        </Alert>
-        <h1 className="mt-6 text-[28px] font-extrabold tracking-[-1px]">{title}</h1>
+        <h1 className="text-[28px] font-extrabold tracking-[-1px]">{title}</h1>
+        <p className="mt-2 text-[13px] text-ink-muted">First Five is a hackathon prototype built by The Builders. Last updated December 2026.</p>
         <div className="mt-4 space-y-4 text-[14px] leading-[1.75] text-[#3E5559] [&_h2]:mt-6 [&_h2]:text-[16px] [&_h2]:font-bold [&_h2]:text-ink">{children}</div>
       </Panel>
     </FunnelShell>
@@ -644,57 +641,37 @@ function LegalDraft({ title, children }: { title: string; children: ReactNode })
 
 export function PrivacyPage() {
   return (
-    <LegalDraft title="Privacy">
-      <h2>What we collect</h2>
+    <LegalPage title="Privacy">
+      <h2>What the demo stores</h2>
       <p>
-        <strong>Waitlist:</strong> your name, email, and optionally what you're building and its address, plus the campaign that brought you here (UTM tags).
+        When you open First Five or the guided walkthrough, we create a temporary guest account with sample data for VELORA Skin, a made-up store. Anything you create
+        there, such as an experiment or an answer to a shopper question, is saved in that guest workspace only.
       </p>
-      <p>
-        <strong>Builder accounts:</strong> your email, an optional name, and a securely hashed password. We store the websites and tests you create.
-      </p>
-      <p>
-        <strong>Test participants:</strong> only while someone is doing a task they agreed to, the pages they visit and the buttons and links they click on the website
-        being tested, plus any answers they choose to give afterwards. Participants are identified by an anonymous number. We never record what is typed into
-        fields, passwords, or payment details. The builder who invited them sees their session, and First Five staff may view it to support that builder and check
-        report quality.
-      </p>
-      <p>
-        <strong>Site usage:</strong> a random visitor identifier stored in a first-party cookie to count page views and button clicks on this site. No third-party
-        advertising trackers.
-      </p>
-      <h2>How we use it</h2>
-      <p>To run the product, contact waitlist members about access, keep accounts secure, and measure whether the product is working. We don't sell personal data.</p>
-      <h2>Payments</h2>
-      <p>
-        You pay by UPI from your own UPI app directly to First Five's UPI ID. We never see your bank or card details. We store the order, the payment
-        reference and the UPI transaction ID you give us so we can confirm the payment.
-      </p>
-      <h2>Your choices</h2>
-      <p>Participants can skip any question and withdraw during a test, which deletes their recorded activity. To delete an account or waitlist entry, contact the First Five team.</p>
-    </LegalDraft>
+      <p>You don't need to give us any personal data. There is no sign-up, email, payment or store connection.</p>
+      <h2>How long we keep it</h2>
+      <p>Guest workspaces and everything in them are deleted after 24 hours without activity. You can also reset the workspace at any time.</p>
+      <h2>AI</h2>
+      <p>Some explanations and drafts are written by Claude, an AI model from Anthropic, using only the sample evidence in your workspace.</p>
+      <h2>Contact</h2>
+      <p>Questions? Contact The Builders, the team behind First Five, through the hackathon.</p>
+    </LegalPage>
   );
 }
 
 export function TermsPage() {
   return (
-    <LegalDraft title="Terms">
-      <h2>The service</h2>
+    <LegalPage title="Terms">
+      <h2>What this is</h2>
       <p>
-        First Five provides a usability-testing workflow: a script for your website, a test link for participants you invite, task outcomes, post-task feedback and a
-        research report. You recruit your own testers.
+        First Five is a hackathon prototype. It shows how a store could find out why shoppers don't buy, choose a change and test it. It is offered free, as is, for
+        evaluation.
       </p>
-      <h2>The ₹99 study</h2>
-      <p>
-        A one-time purchase of one study credit: one website, one user journey, up to five eligible participant attempts and one consolidated research report. It is
-        not a subscription. A credit is used when you launch a test.
-      </p>
-      <h2>Your responsibilities</h2>
-      <p>
-        Only install First Five on websites you control, tell participants what is recorded, and don't ask participants to enter sensitive personal or payment
-        information during tests.
-      </p>
-      <h2>Results</h2>
-      <p>Findings from a handful of participants are exploratory. They describe what those people did and said; they don't prove how all users will behave.</p>
-    </LegalDraft>
+      <h2>Sample data</h2>
+      <p>VELORA Skin and its shoppers are made up. Results marked as simulated are not real customer performance.</p>
+      <h2>Fair use</h2>
+      <p>Please don't try to break the service or put personal or sensitive information into the demo.</p>
+      <h2>Contact</h2>
+      <p>Questions? Contact The Builders, the team behind First Five, through the hackathon.</p>
+    </LegalPage>
   );
 }

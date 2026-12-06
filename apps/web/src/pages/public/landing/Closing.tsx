@@ -10,6 +10,7 @@ import { DECK_URL, DEMO_VIDEO_WATCH_URL, Section, useCountUp } from "./kit";
 const usd = (n: number, cents = false) =>
   n.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 });
 const num = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 1 });
+const whole = (n: number) => Math.round(n).toLocaleString("en-US");
 const rate = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 2 });
 
 function Count({ value, format }: { value: number; format: (n: number) => string }) {
@@ -54,7 +55,7 @@ export function Calculator() {
     rate: String(STORE_METRICS.conversionPct),
     points: "0.6",
     aov: String(STORE_METRICS.aov),
-    margin: "",
+    margin: "40",
   });
   const set = (k: keyof typeof f) => (v: string) => setF((s) => ({ ...s, [k]: v }));
   const n = (v: string) => (v.trim() === "" ? Number.NaN : Number(v));
@@ -88,19 +89,19 @@ export function Calculator() {
                 <div>
                   <dt className="text-[13px] text-ink-muted">Current monthly orders</dt>
                   <dd className="mt-1 text-[28px] font-semibold tabular-nums text-obsidian">
-                    <Count value={v.currentOrders} format={num} />
+                    <Count value={v.currentOrders} format={whole} />
                   </dd>
                 </div>
                 <div>
                   <dt className="text-[13px] text-ink-muted">Potential monthly orders</dt>
                   <dd className="mt-1 text-[28px] font-semibold tabular-nums text-obsidian">
-                    <Count value={v.potentialOrders} format={num} />
+                    <Count value={v.potentialOrders} format={whole} />
                   </dd>
                 </div>
                 <div>
                   <dt className="text-[13px] text-ink-muted">Additional orders</dt>
                   <dd className="mt-1 text-[28px] font-semibold tabular-nums text-forest">
-                    +<Count value={v.additionalOrders} format={num} />
+                    +<Count value={v.additionalOrders} format={whole} />
                   </dd>
                 </div>
                 <div>
@@ -113,7 +114,7 @@ export function Calculator() {
                   <div className="col-span-2 border-t border-sage pt-5">
                     <dt className="text-[13px] text-ink-muted">Potential additional contribution</dt>
                     <dd className="mt-1 text-[28px] font-semibold tabular-nums text-forest">
-                      +<Count value={v.additionalContribution} format={(x) => usd(x, true)} />
+                      +<Count value={v.additionalContribution} format={(x) => usd(x)} />
                     </dd>
                   </div>
                 )}
@@ -142,8 +143,7 @@ const CAPABILITIES = [
   { to: "/app/journeys", name: "Shopper journeys", body: "Each visit step by step: pages, clicks and where the shopper stopped." },
   { to: "/app/feedback", name: "Customer feedback", body: "The optional question shoppers answer on the page, next to what they did." },
   { to: "/app/opportunities", name: "Opportunities", body: "Problems ranked by evidence, each with the kind of fix it needs." },
-  { to: "/app/experiments", name: "Website improvements", body: "Proposed page versions you review and approve before they go live." },
-  { to: "/app/experiments", name: "Experiments and results", body: "The new version against the original, with an honest read of the numbers." },
+  { to: "/app/experiments", name: "Website changes and experiments", body: "Proposed page changes you approve before they go live, tested against the original with an honest read of the results." },
 ];
 
 export function Capabilities() {
@@ -223,14 +223,14 @@ export function Explore() {
             </ol>
             <div className="p-4">
               <p className="text-[15px] font-semibold text-obsidian">Improve the shopping experience</p>
-              <p className="mt-1 text-[12px] text-ink-soft">Create the variation and compare it with the original.</p>
+              <p className="mt-1 text-[12px] text-ink-soft">Create the page change and compare it with the original.</p>
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <div className="rounded-md border border-line bg-surface p-2 text-[11px] leading-snug">
                   <span className="font-semibold text-obsidian">Original</span>
                   <span className="mt-1 block text-ink-muted">Ingredients in a closed section</span>
                 </div>
                 <div className="rounded-md border border-growth bg-surface p-2 text-[11px] leading-snug">
-                  <span className="font-semibold text-forest">New version</span>
+                  <span className="font-semibold text-forest">New page</span>
                   <span className="mt-1 block text-ink-muted">Full ingredient list beside Add to cart</span>
                 </div>
               </div>

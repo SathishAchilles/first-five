@@ -5,6 +5,7 @@ import { ArrowLeft, CheckCircle2, ClipboardList, FlaskConical } from "lucide-rea
 import { useEffect, useRef, useState, type ComponentProps, type FormEvent } from "react";
 import { Link, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { SampleDataNote } from "../../components/demo";
+import { evidenceCount } from "../../components/status";
 import { ProductPageMock } from "../../components/storefront";
 import { Alert, Button, Card, CardHeader, CopyButton, EmptyState, ErrorState, Field, Input, LinkButton, Pill, Spinner } from "../../components/ui";
 import { api, del, errorMessage, fieldErrors, patch, post } from "../../lib/api";
@@ -25,7 +26,7 @@ const OUTCOME: Record<"positive" | "negative" | "inconclusive", { label: string;
 };
 const STATUS_LABEL = { draft: "Draft", approved: "Approved", running: "Running", completed: "Completed" } as const;
 const DECISION_LABEL = { ship: "Ship it", do_not_ship: "Don't ship", retest: "Test again" } as const;
-const SOURCE_LABEL = { ux_director: "Drafted by First Five", template: "Template", owner: "Written by you", demo: "Sample draft" } as const;
+const SOURCE_LABEL = { ux_director: "Drafted by First Five AI from the evidence", template: "Template", owner: "Written by you", demo: "Sample draft" } as const;
 
 /** What First Five recommends from the primary result so far. The owner still makes the call. */
 export const RECOMMENDATION: Record<"positive" | "negative" | "inconclusive", string> = {
@@ -147,7 +148,7 @@ function NewExperiment({ project }: { project: ProjectDetail }) {
             <div>
               <div className="font-medium text-ink">{o.title}</div>
               <div className="text-sm text-ink-muted">
-                {o.affectedCount} of {o.totalSessions} sessions
+                {evidenceCount(o, project.isSample)}
               </div>
             </div>
             <Button size="sm" onClick={() => create.mutate(o.id)} loading={create.isPending && create.variables === o.id}>
@@ -190,7 +191,7 @@ function ExperimentDetail({ project }: { project: ProjectDetail }) {
           <div className="font-medium text-ink">{e.opportunity.problem}</div>
           <div className="mt-1 text-sm">
             <span className="font-medium text-amber-ink">
-              {e.opportunity.affectedCount} of {e.opportunity.totalSessions} sessions
+              {evidenceCount(e.opportunity, e.isSample)}
             </span>{" "}
             ·{" "}
             <Link to={`/app/websites/${project.id}/opportunities`} className="text-growth-ink underline-offset-2 hover:underline">
@@ -215,7 +216,7 @@ function ExperimentDetail({ project }: { project: ProjectDetail }) {
       {e.status === "completed" && (
         <Card className="px-5 py-4 sm:px-6">
           <div className="text-sm text-ink-muted">Decision</div>
-          <div className="font-semibold text-ink">{e.decision ? DECISION_LABEL[e.decision] : "—"}</div>
+          <div className="font-semibold text-ink">{e.decision ? DECISION_LABEL[e.decision] : "Not decided yet"}</div>
           {e.learning && <p className="mt-2 text-ink-soft">{e.learning}</p>}
         </Card>
       )}
@@ -275,7 +276,7 @@ export function DesignSummary({ e, project }: { e: ExperimentDto; project: Proje
         <div className="flex flex-wrap gap-x-8 gap-y-2">
           <div>
             <div className="text-ink-muted">Primary metric</div>
-            <div className="font-medium text-ink">{e.primaryMetric ? METRIC_LABEL[e.primaryMetric] : "—"}</div>
+            <div className="font-medium text-ink">{e.primaryMetric ? METRIC_LABEL[e.primaryMetric] : "Not chosen yet"}</div>
           </div>
           {e.secondaryMetrics.length > 0 && (
             <div>
@@ -555,7 +556,13 @@ export function ResultBars({ r }: { r: ExperimentResultDto }) {
         {c.differencePp >= 0 ? "+" : ""}
         {formatPct(c.differencePp, 2).replace("%", "")} percentage points
         {c.relativeChangePct != null ? ` (${c.relativeChangePct >= 0 ? "+" : ""}${formatPct(c.relativeChangePct, 1)} relative)` : ""}. 95% range for the difference: {formatPct(c.ciLowPp, 2).replace("%", "")} to{" "}
-        {formatPct(c.ciHighPp, 2).replace("%", "")} points{c.pValue != null ? `, p ${c.pValue < 0.001 ? "< 0.001" : `= ${c.pValue.toFixed(3)}`}` : ""}.
+        {formatPct(c.ciHighPp, 2).replace("%", "")} points
+        {c.pValue != null ? (
+          <>
+            , <span className="whitespace-nowrap">p {c.pValue < 0.001 ? "< 0.001" : `= ${c.pValue.toFixed(3)}`}</span>
+          </>
+        ) : null}
+        .
       </p>
       {c.reason && <p className="text-sm text-ink-muted">{c.reason}</p>}
     </div>

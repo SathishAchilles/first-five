@@ -17,7 +17,7 @@ import clsx from "clsx";
 import { ArrowRight, ExternalLink, FileText, FlaskConical, Play, RotateCcw } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ProductPageMock } from "../../../components/storefront";
+import { ProductPageMock, VeloraProduct } from "../../../components/storefront";
 import { Alert, Button, ErrorState, LinkButton, Spinner } from "../../../components/ui";
 import { api, ApiError, errorMessage, post } from "../../../lib/api";
 import { DesignForm, DesignSummary, ResultBars } from "../../app/Experiments";
@@ -235,6 +235,24 @@ function SourcePreview({ journey }: { journey: (typeof VELORA.journeys)[number] 
         <div className="mt-4 text-xs text-ink-muted">velora-skin.example</div>
         <div className="text-[15px] font-semibold text-forest">Daily Barrier Moisturiser | VELORA Skin</div>
         <div className="mt-1 text-sm text-ink-soft">A light daily cream that helps calm dry, tight skin.</div>
+      </div>
+    );
+  }
+  if (journey.key === "creator") {
+    return (
+      <div className="overflow-hidden rounded-xl border border-obsidian/10 bg-surface text-obsidian">
+        <div className="relative flex aspect-[16/7] items-end overflow-hidden bg-obsidian p-4">
+          <VeloraProduct className="absolute right-6 top-1/2 h-[120%] -translate-y-1/2 rotate-6 opacity-90" label={false} />
+          <span className="absolute left-1/2 top-1/2 flex h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-ivory/90 text-obsidian" aria-hidden>
+            <Play className="ml-0.5 h-5 w-5" />
+          </span>
+          <span className="relative text-xs text-sage">My winter routine · 4:12</span>
+          <span className="absolute bottom-0 left-0 h-1 w-1/3 bg-coral" aria-hidden />
+        </div>
+        <div className="p-4">
+          <div className="text-xs text-ink-muted">Creator video</div>
+          <div className="mt-1 text-[15px] font-medium">{journey.adMessage}</div>
+        </div>
       </div>
     );
   }
@@ -766,7 +784,68 @@ export function ProblemStep({ data }: { data: JudgeData }) {
           </ul>
           <p className="mt-3 text-sm text-ink-muted">Not every problem needs a new page. Pick another finding to see a different action.</p>
         </div>
+
+        <ExplainWithAI key={o.id} o={o} />
       </Panel>
+    </div>
+  );
+}
+
+interface Explanation {
+  text: string;
+  source: "ai" | "template";
+  model?: string;
+}
+
+/** A plain summary built from the evidence on screen, used when the AI explanation isn't available. */
+function evidenceSummary(o: OpportunityDto): Explanation {
+  const quote = o.quotes[0]?.text;
+  const parts = [
+    `${o.affectedCount} of ${o.totalSessions} shoppers in this group showed the same pattern: ${o.problem.replace(/\.$/, "")}.`,
+    quote ? `One shopper said: "${quote}"` : null,
+    `${ACTION_LABELS[o.action].finding}, so the suggested next step is to ${ACTION_LABELS[o.action].action.toLowerCase()}.`,
+  ];
+  return { text: parts.filter(Boolean).join(" "), source: "template" };
+}
+
+function ExplainWithAI({ o }: { o: OpportunityDto }) {
+  const explain = useMutation({
+    mutationFn: async (): Promise<Explanation> => {
+      try {
+        const r = await post<Explanation>(`/api/opportunities/${o.id}/explain`, {});
+        if (r && typeof r.text === "string" && r.text.trim()) return r;
+        return evidenceSummary(o);
+      } catch (err) {
+        if (err instanceof ApiError && (err.status === 0 || err.status === 404 || err.status === 405 || err.status >= 500)) return evidenceSummary(o);
+        throw err;
+      }
+    },
+  });
+  const r = explain.data;
+  return (
+    <div className="mt-7 border-t border-obsidian/10 pt-5" data-testid="explain-ai">
+      {!r && (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="secondary" loading={explain.isPending} onClick={() => explain.mutate()}>
+            Explain this with AI
+          </Button>
+          <span className="text-sm text-ink-muted">{explain.isPending ? "Reading the evidence for this finding..." : "First Five's AI reads this finding's evidence and explains it in plain words."}</span>
+        </div>
+      )}
+      {explain.error && (
+        <Alert tone="danger" className="mt-3">
+          {errorMessage(explain.error)}
+        </Alert>
+      )}
+      {r && (
+        <div className="rounded-xl border border-forest/30 bg-mint/30 p-4" role="status">
+          <p className="text-sm font-semibold text-forest" data-testid="explain-source">
+            {r.source === "ai" ? "Written by First Five AI (Claude) from this evidence" : "Summary from the evidence"}
+          </p>
+          <p className="mt-2 whitespace-pre-line text-obsidian">{r.text}</p>
+          {r.source === "ai" && <p className="mt-2 text-xs text-ink-muted">Based only on the observations and answers shown above. Check it before you act.</p>}
+        </div>
+      )}
     </div>
   );
 }
@@ -805,7 +884,7 @@ export function ImproveStep({ data }: { data: JudgeData }) {
           </p>
           <div className="lg:hidden">
             <Segmented
-              label="Page version"
+              label="Page shown"
               value={view}
               onChange={setView}
               options={[
@@ -865,9 +944,13 @@ export function ImproveStep({ data }: { data: JudgeData }) {
               </Button>
             </Panel>
           ) : e.status === "draft" ? (
-            <DesignForm e={e} project={project} onSaved={refresh} onDeleted={() => update({ experimentId: undefined })} />
+            <div className="space-y-4">
+              <AiDraftNote e={e} />
+              <DesignForm e={e} project={project} onSaved={refresh} onDeleted={() => update({ experimentId: undefined })} />
+            </div>
           ) : (
             <div className="space-y-4">
+              <AiDraftNote e={e} />
               <Alert tone="success" title="Experiment approved">
                 It's saved in the VELORA workspace. Next, the owner makes the change in the store and splits visitors between both pages.
               </Alert>
@@ -883,11 +966,28 @@ export function ImproveStep({ data }: { data: JudgeData }) {
   );
 }
 
+const METRIC_TEXT: Record<string, string> = {
+  purchase_conversion: "purchase conversion",
+  add_to_cart_rate: "add to cart rate",
+  checkout_completion: "checkout completion",
+  task_completion: "task completion",
+};
+
+function AiDraftNote({ e }: { e: ExperimentDto }) {
+  if (e.hypothesisSource !== "ux_director") return null;
+  return (
+    <div className="rounded-xl border border-forest bg-forest px-4 py-3 text-ivory" data-testid="ai-drafted">
+      <p className="font-semibold text-growth">Drafted by First Five AI from the evidence</p>
+      <p className="mt-1 text-sm text-ivory/85">The hypothesis below was written from this finding's observations and shopper answers. Edit anything before you approve it.</p>
+    </div>
+  );
+}
+
 // ───────────────────────────── 7. Test and review ─────────────────────────────
 
 const DECISIONS = [
-  { key: "ship", label: "Ship it now", reply: "Tempting, but the gap is small for 1,000 shoppers per page. It could still be chance." },
-  { key: "keep", label: "Keep testing", reply: "Same as First Five. The new page is ahead, but more shoppers are needed before deciding." },
+  { key: "ship", label: "Ship it now", reply: "Tempting, but only 1,000 of 2,000 shoppers per version have seen it so far. The gap could still be chance." },
+  { key: "keep", label: "Keep testing", reply: "Same as First Five. Keep testing. The gap could still be chance." },
   { key: "stop", label: "Stop the test", reply: "Nothing suggests the new page hurts. Stopping now would throw away a promising lead." },
 ] as const;
 
@@ -907,6 +1007,29 @@ export function TestStep({ data }: { data: JudgeData }) {
   return (
     <div className="space-y-8">
       <p className="text-sm text-ink-muted">Simulated results for the fictional VELORA store, not real customer performance.</p>
+      <Panel className="p-5 sm:p-6" as="section">
+        <h2 className="font-semibold text-obsidian">Your experiment</h2>
+        {yours ? (
+          <div data-testid="judge-your-experiment">
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <p className="text-obsidian">{yours.name}</p>
+              <span className="inline-flex rounded-full bg-obsidian/[0.06] px-2.5 py-0.5 text-sm font-semibold text-obsidian">Waiting for results</span>
+            </div>
+            <p className="mt-2 text-sm text-ink-soft">
+              Measures {METRIC_TEXT[yours.primaryMetric ?? "purchase_conversion"] ?? "purchase conversion"}. Runs until {num(yours.minSamplePerVariant)} shoppers have seen each version.
+            </p>
+            <p className="mt-3 font-medium text-obsidian">Your experiment tests the same idea. The sample test below has been running for {VELORA.headlineExperiment.startedDaysAgo} days.</p>
+            <p className="mt-1 text-sm text-ink-muted">Results only appear once the change is live and enough shoppers have seen both pages. First Five never fills them in for you.</p>
+          </div>
+        ) : (
+          <div className="mt-2">
+            <p className="text-sm text-ink-muted">You haven't created one yet. The sample test below has been running for {VELORA.headlineExperiment.startedDaysAgo} days.</p>
+            <button type="button" onClick={() => data.go(6)} className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-forest hover:underline">
+              Create it in step 6 <ArrowRight className="h-4 w-4" aria-hidden />
+            </button>
+          </div>
+        )}
+      </Panel>
       {running && r?.comparison && r.original && r.variant ? (
         <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-10">
           <Panel className="p-5 sm:p-7" as="section">
@@ -914,7 +1037,9 @@ export function TestStep({ data }: { data: JudgeData }) {
               <h2 className="text-xl font-semibold text-obsidian">{running.name}</h2>
               <span className="rounded-full bg-mint px-2.5 py-0.5 text-sm font-semibold text-forest">Running</span>
             </div>
-            <p className="mt-1 text-sm text-ink-muted">Visitors are split evenly between the original and the new page. Purchases are measured on each.</p>
+            <p className="mt-1 text-sm text-ink-muted">
+              Sample test, running for {VELORA.headlineExperiment.startedDaysAgo} days. Visitors are split evenly between the original and the new page. Measures {METRIC_TEXT[running.primaryMetric ?? "purchase_conversion"] ?? "purchase conversion"}. {num(r.original.visitors)} of {num(running.minSamplePerVariant)} shoppers per version so far.
+            </p>
             <div className="mt-6 grid grid-cols-2 gap-4 border-y border-obsidian/10 py-5">
               <div>
                 <div className="text-sm text-ink-muted">Original page</div>
@@ -975,24 +1100,7 @@ export function TestStep({ data }: { data: JudgeData }) {
         <Alert tone="warning">The running experiment isn't available in this workspace.</Alert>
       )}
 
-      <div className="grid min-w-0 gap-6 lg:grid-cols-2">
-        <Panel className="p-5 sm:p-6" as="section">
-          <h2 className="font-semibold text-obsidian">Your experiment</h2>
-          {yours ? (
-            <div data-testid="judge-your-experiment">
-              <p className="mt-2 text-obsidian">{yours.name}</p>
-              <p className="mt-2 inline-flex rounded-full bg-obsidian/[0.06] px-2.5 py-0.5 text-sm font-semibold text-obsidian">Waiting for results</p>
-              <p className="mt-2 text-sm text-ink-muted">Results only appear once the change is live and enough shoppers have seen both pages. First Five never fills them in for you.</p>
-            </div>
-          ) : (
-            <div className="mt-2">
-              <p className="text-sm text-ink-muted">You haven't created one yet.</p>
-              <button type="button" onClick={() => data.go(6)} className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-forest hover:underline">
-                Create it in step 6 <ArrowRight className="h-4 w-4" aria-hidden />
-              </button>
-            </div>
-          )}
-        </Panel>
+      <div className="min-w-0">
         {learned.length > 0 && (
           <Panel className="p-5 sm:p-6" as="section">
             <h2 className="font-semibold text-obsidian">What earlier tests taught VELORA</h2>

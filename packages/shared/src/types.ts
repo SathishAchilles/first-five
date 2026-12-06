@@ -48,6 +48,8 @@ export interface MeResponse {
   entitlement: Entitlement;
   /** Set while an admin is viewing the app as this user (read-only). */
   impersonation?: ImpersonationState | null;
+  /** True when real model output (hypothesis drafts, evidence explanations) is available to this viewer. The server always sends it. */
+  aiAvailable?: boolean;
 }
 
 export interface ImpersonationState {
@@ -732,6 +734,16 @@ export interface ChannelImportResult {
 
 export type OpportunityRatingValue = "low" | "medium" | "high";
 export type OpportunityStatusValue = "open" | "planned" | "testing" | "fixed" | "dismissed";
+
+/** POST /api/opportunities/:id/explain: a short plain-English reading of one opportunity's stored evidence. */
+export interface OpportunityExplanationDto {
+  /** Five short paragraphs separated by a blank line: what we saw, what shoppers said, possible reason, why this action fits, what would make it more certain. */
+  text: string;
+  /** "ai" when a model wrote it, "template" when it was built deterministically from the data. */
+  source: "ai" | "template";
+  /** The model that wrote it, when source is "ai". */
+  model?: string;
+}
 
 export interface OpportunityDto {
   id: string;

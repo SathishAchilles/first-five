@@ -1,5 +1,6 @@
 import * as experiments from "../services/experiments";
 import * as opportunities from "../services/opportunities";
+import { explainOpportunity } from "../services/ai-evidence";
 import * as acquisition from "../services/acquisition";
 import { listFeedback } from "../services/feedback";
 import type { FastifyInstance } from "fastify";
@@ -92,6 +93,9 @@ export async function projectRoutes(app: FastifyInstance, ctx: AppContext) {
   }));
   app.post("/api/projects/:id/opportunities", async (req, reply) =>
     reply.status(201).send(await opportunities.createOpportunity(ctx, userId(req), IdParam.parse(req.params).id, req.body)),
+  );
+  app.post("/api/opportunities/:id/explain", { config: { rateLimit: { max: 120, timeWindow: "1 hour", keyGenerator: (req) => `explain:${req.user?.id ?? req.ip}` } } }, async (req) =>
+    explainOpportunity(ctx, userId(req), Boolean(req.user?.isGuest), IdParam.parse(req.params).id),
   );
   app.patch("/api/opportunities/:id", async (req) => opportunities.updateOpportunity(ctx, userId(req), IdParam.parse(req.params).id, req.body));
   app.delete("/api/opportunities/:id", async (req, reply) => {

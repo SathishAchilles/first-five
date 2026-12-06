@@ -58,8 +58,21 @@ const EnvSchema = z.object({
   DEMO_GUEST_TTL_HOURS: int(24),
   /** Most guest workspaces kept at once; beyond this the longest-idle ones are deleted first. */
   DEMO_MAX_GUESTS: int(2000),
-  /** Guest workspaces one client address may start per hour. */
-  DEMO_CREATIONS_PER_HOUR: int(10),
+  /**
+   * Guest workspaces one client address may start per hour. Judges in one venue
+   * share a NAT address, so this is generous; DEMO_MAX_GUESTS with oldest-idle
+   * purge is the real guard. A visitor who already has a guest session is never limited.
+   */
+  DEMO_CREATIONS_PER_HOUR: int(300),
+  /** Sample-store resets one client address may make per hour. */
+  DEMO_RESETS_PER_HOUR: int(120),
+  /** Guests may get real model drafts and explanations when the UX Director is configured. */
+  DEMO_AI_ENABLED: z
+    .string()
+    .optional()
+    .transform((v) => v == null || v.trim() === "" || !/^(0|false|no|off)$/i.test(v.trim())),
+  /** Real model calls one guest may make, per kind: this many hypothesis drafts and this many explanations. */
+  DEMO_AI_CALLS_PER_GUEST: int(5),
 
   // Retention and scheduling.
   EVENT_RETENTION_DAYS: int(30),

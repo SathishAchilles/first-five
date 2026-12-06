@@ -2,14 +2,14 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 export const JUDGE_STEPS = [
-  { key: "velora", name: "Meet VELORA", hint: "Pick a question the owner can't answer yet." },
-  { key: "channels", name: "Where shoppers come from", hint: "Switch between the three shoppers to compare where they came from." },
-  { key: "behaviour", name: "What shoppers do", hint: "Select each event to inspect it. Struggles are marked." },
-  { key: "feedback", name: "What shoppers tell us", hint: "Show the question on the page, then answer it yourself." },
-  { key: "problem", name: "Find the problem", hint: "Pick a finding to see which action First Five recommends." },
-  { key: "improve", name: "Improve the shopping experience", hint: "Compare the two pages, then create and approve the experiment." },
-  { key: "test", name: "Test and review", hint: "Read the results, then choose what you would do next." },
-  { key: "explore", name: "Explore First Five", hint: "Open the product, the deck or the video." },
+  { key: "velora", short: "Meet VELORA", name: "Meet VELORA", hint: "Pick a question the owner can't answer yet." },
+  { key: "channels", short: "Sources", name: "Where shoppers come from", hint: "Switch between the three shoppers to compare where they came from." },
+  { key: "behaviour", short: "Behaviour", name: "What shoppers do", hint: "Select each event to inspect it. Struggles are marked." },
+  { key: "feedback", short: "Feedback", name: "What shoppers tell us", hint: "Show the question on the page, then answer it yourself." },
+  { key: "problem", short: "The problem", name: "Find the problem", hint: "Pick a finding to see which action First Five recommends." },
+  { key: "improve", short: "Improve", name: "Improve the shopping experience", hint: "Compare the two pages, then create and approve the experiment." },
+  { key: "test", short: "Test", name: "Test and review", hint: "Read the results, then choose what you would do next." },
+  { key: "explore", short: "Explore", name: "Explore First Five", hint: "Open the product, the deck or the video." },
 ] as const;
 
 export const JUDGE_STEP_COUNT = JUDGE_STEPS.length;

@@ -8,34 +8,41 @@ import { useStoryPlayer } from "../../../lib/story";
 import { CHANNEL_MARKS } from "./art";
 
 export const VARIANT_FOR: Record<DemoJourney["key"], ProductPageVariant> = { instagram: "browsing", google: "ingredients", creator: "delivery" };
-const TAB_LABEL: Record<DemoJourney["key"], string> = { instagram: "Instagram ad", google: "Google search", creator: "Creator video" };
+export const TAB_LABEL: Record<DemoJourney["key"], string> = { instagram: "Instagram ad", google: "Google search", creator: "Creator video" };
 
-const STAGES = ["Shopper arrives", "First Five follows the visit", "A page version is proposed", "You approve, then test"];
+const STAGES = ["Shopper arrives", "First Five follows the visit", "A page change is proposed", "You approve, then test"];
 
 /** The hero: channels flow into the VELORA store, First Five reads the visit, and the page changes for that shopper. */
 export function Hero() {
   const story = useStoryPlayer(STAGES.length, 1700);
   const [key, setKey] = useState<DemoJourney["key"]>("google");
+  // The hero shows its finished state on load; it only animates after the visitor interacts.
+  const [touched, setTouched] = useState(false);
   const j = VELORA.journeys.find((x) => x.key === key)!;
-  const s = story.step;
+  const s = touched ? story.step : STAGES.length - 1;
   const pick = (k: DemoJourney["key"]) => {
     setKey(k);
+    setTouched(true);
     if (story.reduced) story.goto(STAGES.length - 1);
     else story.replay();
   };
+  const gotoStage = (i: number) => {
+    setTouched(true);
+    story.goto(i);
+  };
 
   return (
-    <section aria-labelledby="hero-title" className="overflow-hidden bg-ivory px-4 pb-20 pt-14 sm:px-8 sm:pb-28 sm:pt-20">
+    <section aria-labelledby="hero-title" className="overflow-hidden bg-ivory px-4 pb-16 pt-8 sm:px-8 sm:pb-24 sm:pt-10">
       <div className="mx-auto max-w-[1180px]">
         <div className="max-w-[1100px]">
-          <h1 id="hero-title" className="text-[42px] font-semibold leading-[1.02] tracking-[-0.035em] text-obsidian sm:text-[56px] lg:text-[68px]">
+          <h1 id="hero-title" className="text-[40px] font-semibold leading-[1.02] tracking-[-0.035em] text-obsidian [text-wrap:balance] sm:text-[52px] lg:text-[60px]">
             <span className="block">Find out why shoppers don't buy.</span>{" "}
             <span className="block text-forest">Fix what gets in their way.</span>
           </h1>
-          <p className="mt-6 max-w-2xl text-[18px] leading-relaxed text-ink-soft sm:text-[20px]">
+          <p className="mt-4 max-w-[860px] text-[17px] leading-relaxed text-ink-soft sm:text-[19px]">
             First Five connects where shoppers came from, what they did and what they told you, so you can create better shopping experiences and test what works.
           </p>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
             <Link
               to="/app"
               className="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-obsidian px-6 text-[15px] font-semibold text-ivory transition-colors hover:bg-forest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
@@ -49,10 +56,11 @@ export function Hero() {
               See how it works
             </a>
           </div>
+          <p className="mt-3 text-[14px] text-ink-muted">Built for established online stores that advertise every month, starting with Shopify.</p>
         </div>
 
         {/* The product visual */}
-        <div ref={story.ref} className="mt-14 rounded-2xl border border-sage/70 bg-surface p-3 shadow-float sm:mt-16 sm:p-5">
+        <div data-testid="hero-visual" className="mt-8 rounded-2xl border border-sage/70 bg-surface p-3 shadow-float sm:p-4">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-1 pb-3">
             <div role="tablist" aria-label="Choose a shopper" className="flex flex-wrap gap-1.5">
               {VELORA.journeys.map((x) => {
@@ -78,7 +86,7 @@ export function Hero() {
               {STAGES.map((label, i) => (
                 <li key={label}>
                   <button
-                    onClick={() => story.goto(i)}
+                    onClick={() => gotoStage(i)}
                     aria-current={s === i ? "step" : undefined}
                     className={clsx(
                       "rounded-md px-2 py-1 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
@@ -113,7 +121,7 @@ export function Hero() {
             <div className="relative lg:border-x lg:border-line lg:px-5">
               <Connector on={s >= 0} className="left-[-10px]" />
               <p className="mb-2 text-[12px] font-medium text-slate-ink">{s >= 2 ? "Proposed page for this shopper" : "The page they landed on"}</p>
-              <ProductPageMock size="lg" variant={s >= 2 ? VARIANT_FOR[key] : "original"} highlight={s >= 2} focus={s === 1 && key === "google" ? "ingredients" : s === 1 && key === "creator" ? "add" : null} />
+              <ProductPageMock variant={s >= 2 ? VARIANT_FOR[key] : "original"} highlight={s >= 2} focus={s === 1 && key === "google" ? "ingredients" : s === 1 && key === "creator" ? "add" : null} />
               <Connector on={s >= 1} className="right-[-10px]" />
             </div>
 

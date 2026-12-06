@@ -31,3 +31,15 @@ for (const width of [360, 390, 768, 1280, 1440]) {
     await ctx.close();
   });
 }
+
+test("hero shows its finished state on load and fits a 1440x900 first screen", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  await page.goto("/");
+  const visual = page.getByTestId("hero-visual");
+  await expect(visual).toContainText("Possible change");
+  await expect(visual).toContainText("Proposed page for this shopper");
+  const box = await visual.boundingBox();
+  expect(box && box.y + box.height).toBeLessThanOrEqual(900);
+  await ctx.close();
+});

@@ -1,6 +1,7 @@
 import { ACTION_LABELS, type AcquisitionResponse, type CustomerFeedbackResponse, type ExperimentDto, type OpportunityDto, type ProjectDetail } from "@firstfive/shared";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Sparkles } from "lucide-react";
+import { evidenceCount } from "../../components/status";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { SampleDataNote } from "../../components/demo";
@@ -61,6 +62,8 @@ export function OverviewTab({ project }: { project: ProjectDetail }) {
         )}
       </Card>
 
+      <AiStrip />
+
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader title="What to look at first" description="The top open opportunities and what First Five suggests doing about each." action={<SectionLink to={`${base}/opportunities`}>All opportunities</SectionLink>} />
@@ -70,9 +73,7 @@ export function OverviewTab({ project }: { project: ProjectDetail }) {
                 <li key={o.id} className="px-5 py-4 sm:px-6">
                   <div className="font-medium text-ink">{o.title}</div>
                   <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                    <span className="font-medium text-amber-ink">
-                      {o.affectedCount} of {o.totalSessions} sessions
-                    </span>
+                    <span className="font-medium text-amber-ink">{evidenceCount(o, project.isSample)}</span>
                     <Pill tone={o.action === "improve_page" ? "accent" : "neutral"}>{ACTION_LABELS[o.action].action}</Pill>
                   </div>
                 </li>
@@ -123,5 +124,28 @@ export function OverviewTab({ project }: { project: ProjectDetail }) {
         )}
       </Card>
     </div>
+  );
+}
+
+const AI_HELPS = [
+  "Asks a shopper one short question on the page when they seem stuck.",
+  "Groups what shoppers said with what they did into opportunities.",
+  "Drafts experiment hypotheses and plain-English explanations of the evidence.",
+];
+
+/** What First Five's AI does today, stated plainly. The owner approves everything it suggests. */
+function AiStrip() {
+  return (
+    <section aria-labelledby="ai-helps" className="rounded-xl border border-sage bg-ivory px-5 py-4 sm:px-6">
+      <h2 id="ai-helps" className="flex items-center gap-2 text-sm font-semibold text-forest">
+        <Sparkles className="h-4 w-4" aria-hidden /> How First Five's AI helps
+      </h2>
+      <ul className="mt-2 grid gap-x-6 gap-y-1.5 text-sm text-ink-soft md:grid-cols-3">
+        {AI_HELPS.map((t) => (
+          <li key={t}>{t}</li>
+        ))}
+      </ul>
+      <p className="mt-2 text-sm font-medium text-ink">You approve everything before it reaches your store.</p>
+    </section>
   );
 }

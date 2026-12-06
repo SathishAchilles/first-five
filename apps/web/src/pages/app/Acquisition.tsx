@@ -93,14 +93,17 @@ export function AcquisitionTab({ project }: { project: ProjectDetail }) {
 
       {hasBehaviour && (
         <Card>
-          <CardHeader title="What shoppers from each channel did" description="From shopper journeys, grouped by where each shopper came from." />
+          <CardHeader
+            title="What shoppers from each channel did"
+            description="From the journeys we followed, grouped by where each shopper came from. These shoppers agreed to share their visit, so their purchase rate is not the store's conversion rate."
+          />
           <ul className="divide-y divide-line">
             {d.behaviour.map((b) => (
               <li key={b.channel} className="grid gap-3 px-5 py-4 sm:grid-cols-[12rem_1fr_1fr] sm:px-6">
                 <div>
                   <div className="font-medium text-ink">{b.label}</div>
                   <div className="text-sm text-ink-muted">
-                    {b.sessions} journey{b.sessions === 1 ? "" : "s"} · {b.completion.percent ?? 0}% bought ({b.completed} of {b.sessions})
+                    {b.completed} of {b.sessions} journeys we followed bought ({b.completion.percent ?? 0}%)
                   </div>
                 </div>
                 <div className="text-sm">
@@ -135,8 +138,8 @@ export function AcquisitionTab({ project }: { project: ProjectDetail }) {
           {d.integrations.map((i) => (
             <li key={i.key} className="flex flex-wrap items-start justify-between gap-3 px-5 py-3 sm:px-6">
               <div className="min-w-0 max-w-xl">
-                <div className="font-medium text-ink">{i.name}</div>
-                <div className="text-sm text-ink-muted">{i.description}</div>
+                <div className="font-medium text-ink">{INTEGRATION_COPY[i.key]?.name ?? i.name}</div>
+                <div className="text-sm text-ink-muted">{INTEGRATION_COPY[i.key]?.description ?? i.description}</div>
               </div>
               <Pill tone={i.status === "available" ? "success" : "neutral"}>{i.status === "available" ? "Available" : "Planned, not connected"}</Pill>
             </li>
@@ -146,6 +149,14 @@ export function AcquisitionTab({ project }: { project: ProjectDetail }) {
     </div>
   );
 }
+
+/** Shopper-facing wording for integrations whose server copy uses internal terms. */
+const INTEGRATION_COPY: Partial<Record<string, { name: string; description: string }>> = {
+  utm_referrer: {
+    name: "Ad tags and referring sites",
+    description: "UTM tags, ad click IDs and the referring site are recorded when a shopper arrives on your store from a First Five link.",
+  },
+};
 
 function ImportCard({ projectId, disabled }: { projectId: string; disabled: boolean }) {
   const qc = useQueryClient();

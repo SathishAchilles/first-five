@@ -27,7 +27,7 @@ export function Variations() {
     >
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:gap-12">
         <div>
-          <div role="tablist" aria-label="Page versions" className="mb-4 flex flex-wrap gap-1.5 rounded-xl border border-sage bg-surface p-1.5">
+          <div role="tablist" aria-label="Page changes" className="mb-4 flex flex-wrap gap-1.5 rounded-xl border border-sage bg-surface p-1.5">
             {OPTIONS.map((x) => (
               <button
                 key={x.v}
@@ -70,7 +70,7 @@ export function Variations() {
                 <span className={clsx("relative h-5 w-9 rounded-full transition-colors", compare ? "bg-slate" : "bg-forest")} aria-hidden>
                   <span className={clsx("absolute top-0.5 h-4 w-4 rounded-full bg-surface transition-[left]", compare ? "left-0.5" : "left-[18px]")} />
                 </span>
-                {compare ? "Showing the original" : "Showing the proposed version"}
+                {compare ? "Showing the original" : "Showing the proposed page"}
               </button>
               <ul className="mt-6 space-y-2 border-t border-line pt-5 text-[14px] text-ink-soft">
                 <li>Same product, same photo, same price.</li>
@@ -122,13 +122,13 @@ export function TestIt() {
               <span className="w-1/2 bg-slate" />
               <span className="w-1/2 bg-forest" />
             </div>
-            <p className="mt-2 text-[13px] text-ink-muted">Shoppers split evenly at random: {a.visitors.toLocaleString("en-US")} see each version.</p>
+            <p className="mt-2 text-[13px] text-ink-muted">Shoppers split evenly at random. {a.visitors.toLocaleString("en-US")} of {e.minSamplePerVariant.toLocaleString("en-US")} shoppers per version so far, after {e.startedDaysAgo} days.</p>
           </div>
         </div>
 
         <div>
           <div className="flex items-baseline justify-between gap-3">
-            <p className="text-[18px] font-semibold text-obsidian">Shoppers who bought</p>
+            <p className="text-[18px] font-semibold text-obsidian">Purchase conversion</p>
             <span className="rounded-full bg-coral-soft px-2.5 py-0.5 text-[12px] font-semibold text-coral-ink">Simulated</span>
           </div>
           <div className="mt-5 space-y-5">
@@ -152,12 +152,12 @@ export function TestIt() {
           </p>
           <div className="mt-5 rounded-xl bg-obsidian p-5">
             <p className="text-[12px] font-semibold text-growth">Recommendation</p>
-            <p className="mt-1 text-[22px] font-semibold text-ivory">Keep testing. More evidence is needed.</p>
+            <p className="mt-1 text-[22px] font-semibold text-ivory">{e.recommendation}</p>
           </div>
           <ol className="mt-6 grid gap-3 text-[14px] sm:grid-cols-3">
             {[
               { t: "You reviewed the change", d: "and approved it before any shopper saw it.", done: true },
-              { t: "Test runs", d: `until ${e.minSamplePerVariant.toLocaleString("en-US")} shoppers see each version.`, done: false },
+              { t: "Test runs", d: `until ${e.minSamplePerVariant.toLocaleString("en-US")} shoppers have seen each version.`, done: false },
               { t: "Result feeds back", d: "into the next investigation, win or lose.", done: false },
             ].map((x) => (
               <li key={x.t} className="border-t border-line pt-3">

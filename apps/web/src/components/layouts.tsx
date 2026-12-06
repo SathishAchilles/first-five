@@ -141,16 +141,20 @@ export function MarketingFooter() {
           <a href="https://community.shopify.com/t/why-am-i-getting-traffic-but-no-sales-on-my-online-store/47055" target="_blank" rel="noreferrer" className={link}>
             Shopify Community
           </a>
-          <Link to="/privacy" className={link}>
-            Privacy
-          </Link>
-          <Link to="/terms" className={link}>
-            Terms
-          </Link>
         </nav>
       </div>
-      <div className="border-t border-sage/60 px-4 py-4 text-center text-[12px] text-ink-muted">
-        © {new Date().getFullYear()} First Five. VELORA Skin is a fictional store used to show the product.
+      <div className="border-t border-sage/60">
+        <div className="mx-auto flex max-w-[1244px] flex-col gap-2 px-4 py-4 text-[12px] text-ink-muted sm:flex-row sm:items-center sm:justify-between sm:px-8">
+          <p>© {new Date().getFullYear()} First Five. VELORA Skin is a fictional store used to show the product.</p>
+          <nav aria-label="Legal" className="flex gap-4">
+            <Link to="/privacy" className="rounded hover:text-obsidian focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+              Privacy
+            </Link>
+            <Link to="/terms" className="rounded hover:text-obsidian focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+              Terms
+            </Link>
+          </nav>
+        </div>
       </div>
     </footer>
   );
@@ -218,7 +222,7 @@ export function AppLayout() {
     // End the session, then load the next page fresh. Clearing the session in place would make the
     // app page we're on open a demo store before the redirect, and a full load also drops cached data.
     await logout({ keepState: true });
-    window.location.replace(isGuest ? "/" : "/login");
+    window.location.replace("/login");
   };
 
   return (
@@ -236,9 +240,11 @@ export function AppLayout() {
                 {me?.user.name || me?.user.email}
               </span>
             )}
-            <button onClick={signOut} className={buttonClass("ghost", "sm")}>
-              <LogOut className="h-4 w-4" aria-hidden /> {isGuest ? "Exit demo" : "Log out"}
-            </button>
+            {!isGuest && (
+              <button onClick={signOut} className={buttonClass("ghost", "sm")}>
+                <LogOut className="h-4 w-4" aria-hidden /> Log out
+              </button>
+            )}
           </div>
           <button
             className="ml-auto rounded-md p-2 text-ink-soft hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent xl:hidden"
@@ -253,9 +259,11 @@ export function AppLayout() {
         {open && (
           <nav id="mobile-nav" className="space-y-1 border-t border-line px-4 py-3 xl:hidden" aria-label="App">
             {navItems}
-            <button onClick={signOut} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-ink-soft hover:bg-slate-100">
-              <LogOut className="h-4 w-4" aria-hidden /> {isGuest ? "Exit demo" : "Log out"}
-            </button>
+            {!isGuest && (
+              <button onClick={signOut} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-ink-soft hover:bg-slate-100">
+                <LogOut className="h-4 w-4" aria-hidden /> Log out
+              </button>
+            )}
           </nav>
         )}
       </header>

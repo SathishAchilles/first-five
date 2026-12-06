@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { useState, type KeyboardEvent } from "react";
 import { useStoryPlayer } from "../../../lib/story";
 import { CHANNEL_MARKS } from "./art";
-import { SourceCard } from "./Hero";
+import { SourceCard, TAB_LABEL } from "./Hero";
 import { Section, useInView } from "./kit";
 
 const ACTION_TEXT: Record<string, string> = {
@@ -76,7 +76,7 @@ export function Problem() {
 
 // ───────────────────────────── 3. Three shoppers ─────────────────────────────
 
-const JOURNEY_TAB: Record<DemoJourney["key"], string> = { instagram: "Instagram", google: "Google", creator: "Creator referral" };
+const JOURNEY_TAB: Record<DemoJourney["key"], string> = TAB_LABEL;
 
 export function Journeys() {
   const [key, setKey] = useState<DemoJourney["key"]>("instagram");
@@ -162,7 +162,7 @@ const TOOLS = [
   { name: "Advertising platforms", q: "Where shoppers came from", sample: "Instagram ads · 7,200 visitors · $5,400 spent" },
   { name: "Website analytics", q: "What they did", sample: "Opened the ingredients twice, then left" },
   { name: "Customer feedback", q: "What they told you", sample: "“I couldn't find whether it's fragrance-free.”" },
-  { name: "Testing tools", q: "Whether a change worked", sample: "Original page vs new version" },
+  { name: "Testing tools", q: "Whether a change worked", sample: "Original page against a new page" },
 ];
 
 export function Scattered() {
@@ -214,17 +214,27 @@ export function Scattered() {
 // ───────────────────────────── 5. One system ─────────────────────────────
 
 const STEPS = [
-  { n: "01", title: "Understand", body: "See where shoppers come from and what they do." },
-  { n: "02", title: "Investigate", body: "Find out what is stopping them from buying." },
-  { n: "03", title: "Improve", body: "Create a relevant change." },
-  { n: "04", title: "Test", body: "Check whether it helps." },
+  { n: "01", title: "Understand", body: "See where shoppers come from and what they do.", ai: null },
+  {
+    n: "02",
+    title: "Investigate",
+    body: "Find out what is stopping them from buying.",
+    ai: "When a shopper seems stuck, it asks one optional question on the page and links the answer with what they did.",
+  },
+  {
+    n: "03",
+    title: "Improve",
+    body: "Create a relevant change.",
+    ai: "It groups similar answers into a pattern, explains the likely reason and drafts a change to test.",
+  },
+  { n: "04", title: "Test", body: "Check whether it helps.", ai: null },
 ];
 
 export function OneSystem() {
   const story = useStoryPlayer(STEPS.length + 1, 900);
   const s = story.step;
   return (
-    <Section id="how" tone="obsidian" title="One system to understand, improve and test.">
+    <Section id="how" tone="obsidian" title="One system to understand, improve and test." intro="First Five's AI does the slow part of finding out. It notices, asks, links and drafts. You decide what changes.">
       <div ref={story.ref}>
         <ol className="relative grid gap-8 md:grid-cols-4 md:gap-6">
           {/* the line through the four steps */}
@@ -248,6 +258,13 @@ export function OneSystem() {
                 </span>
                 <span className={clsx("mt-5 block text-[24px] font-semibold transition-colors duration-500", i <= s ? "text-ivory" : "text-slate")}>{st.title}</span>
                 <span className="mt-2 block text-[16px] leading-relaxed text-sage">{st.body}</span>
+                {st.ai && (
+                  <span className="mt-3 block border-l-2 border-growth pl-3 text-[14px] leading-relaxed text-ivory/90">
+                    <span className="block text-[12px] font-semibold text-growth">First Five's AI</span>
+                    {st.ai}
+                  </span>
+                )}
+                {st.n === "04" && <span className="mt-3 block border-l-2 border-obsidian-soft pl-3 text-[14px] leading-relaxed text-sage">You approve the change before any shopper sees it.</span>}
               </button>
             </li>
           ))}

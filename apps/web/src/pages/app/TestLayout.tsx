@@ -5,6 +5,7 @@ import { Link, Outlet, useNavigate, useOutletContext, useParams } from "react-ro
 import { StudyBadge } from "../../components/status";
 import { Alert, Button, CopyButton, ErrorState, LinkButton, Spinner, Tabs } from "../../components/ui";
 import { api, errorMessage, post } from "../../lib/api";
+import { useAuth } from "../../lib/auth";
 import { formatMinutes, hostOf } from "../../lib/format";
 
 export function useStudy() {
@@ -15,6 +16,8 @@ export function TestLayout() {
   const { id } = useParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const { me } = useAuth();
+  const isGuest = Boolean(me?.user.isGuest);
   const q = useQuery({ queryKey: ["study", id], queryFn: () => api<StudyDetail>(`/api/studies/${id}`) });
   const refreshAll = () => {
     qc.invalidateQueries({ queryKey: ["study", id] });
@@ -35,6 +38,20 @@ export function TestLayout() {
   const s = q.data!;
   const v = s.currentVersion;
   const editable = !["closed", "expired"].includes(s.status);
+
+  // Guests only look at the sample store's followed journeys: no study controls, status or setup details.
+  if (isGuest) {
+    return (
+      <>
+        <div className="mb-6">
+          <Link to="/app/journeys" className="text-sm text-ink-muted hover:text-ink">
+            ← Journeys we followed
+          </Link>
+        </div>
+        <Outlet context={{ study: s, refetch: refreshAll }} />
+      </>
+    );
+  }
 
   return (
     <>

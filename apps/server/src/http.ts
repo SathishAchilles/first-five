@@ -41,6 +41,9 @@ export function errorHandler(err: Error & { statusCode?: number; code?: string }
     return reply.status(400).send({ error: { code: "invalid_request", message: err.issues[0]?.message ?? "Please check the highlighted fields.", fields } });
   }
   if (err.statusCode === 429) {
+    if (req.url.startsWith("/api/demo/")) {
+      return reply.status(429).send({ error: { code: "demo_rate_limited", message: "Too many demo requests from this network. Please wait a few minutes and try again." } });
+    }
     return reply.status(429).send({ error: { code: "rate_limited", message: "Too many attempts. Please wait a moment and try again." } });
   }
   if (err.code === "FST_ERR_CTP_BODY_TOO_LARGE" || err.statusCode === 413) {

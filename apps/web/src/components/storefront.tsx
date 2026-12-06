@@ -163,7 +163,7 @@ export function ProductPageMock({
         size === "lg" ? "text-[12px] sm:text-[14px]" : "text-[11px]",
         className,
       )}
-      aria-label={`VELORA product page, ${variant === "original" ? "original" : "proposed"} version`}
+      aria-label={`VELORA product page, ${variant === "original" ? "original" : "proposed change"}`}
     >
       <div className="flex items-center justify-between border-b border-line px-[1em] py-[0.6em]">
         <span className="text-[1.05em] font-semibold tracking-[0.28em] text-obsidian">VELORA</span>

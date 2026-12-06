@@ -12,6 +12,7 @@ import type { AppContext } from "../context";
 import { audit } from "../lib/audit";
 import { AppError } from "../lib/errors";
 import { experimentOutcome, experimentResults } from "./experiment-outcome";
+import { aiAvailable, BUILDER_AI_TIMEOUT_MS, evidenceJson, GUEST_AI_TIMEOUT_MS, guestMayUseAi, noDashes, onlyKnownNumbers, type OpportunityEvidence } from "./ai-evidence";
 import { getOwnedProject } from "./projects";
 
 export const METRICS = ["add_to_cart_rate", "purchase_conversion", "checkout_completion", "task_completion"] as const;
@@ -84,39 +85,51 @@ export function templateHypothesis(change: string, metric: ExperimentMetric, evi
 
 const HypothesisOutput = z4.object({ hypothesis: z4.string().min(10).max(600) });
 
+/** The seeded VELORA experiment for a sample-store opportunity, matched by title. */
+export function seededExperimentFor(oppTitle: string) {
+  const key = SKIN_AND_CO.opportunities.find((o) => o.title === oppTitle)?.key;
+  return key ? SKIN_AND_CO.experiments.find((e) => e.opportunity === key) : undefined;
+}
+
+const HYPOTHESIS_SYSTEM = [
+  'You draft one A/B test hypothesis for an online store, in plain spoken English, in exactly this form: "If we <change>, then <metric> will <go up|go down> because <evidence>."',
+  "Use only the evidence given: the problem, how many shoppers showed it, what they said in their own words, the suggested change and the recommended action.",
+  "Never invent numbers, percentages, prices, revenue, product claims or shopper details. Only use numbers that appear in the evidence. No em dashes.",
+].join(" ");
+
 async function draftHypothesis(
   ctx: AppContext,
+  userId: string,
   isGuest: boolean,
-  opp: { title: string; problem: string; suggestion: string | null; affectedCount: number; totalSessions: number },
+  opp: OpportunityEvidence,
   metric: ExperimentMetric,
 ): Promise<{ text: string; source: ExperimentDto["hypothesisSource"] }> {
   const change = opp.suggestion || opp.title;
-  const evidence = opp.totalSessions ? `${opp.affectedCount} of ${opp.totalSessions} sessions showed that ${opp.problem.charAt(0).toLowerCase()}${opp.problem.slice(1)}` : opp.problem;
-  if (isGuest) {
-    const seeded = SKIN_AND_CO.experiments.find((e) => SKIN_AND_CO.opportunities.find((o) => o.key === e.opportunity)?.title === opp.title);
-    return seeded ? { text: seeded.hypothesis, source: "demo" } : { text: templateHypothesis(change, metric, evidence), source: "template" };
-  }
+  const evidenceText = opp.totalSessions ? `${opp.affectedCount} of ${opp.totalSessions} sessions showed that ${opp.problem.charAt(0).toLowerCase()}${opp.problem.slice(1)}` : opp.problem;
+  const seeded = isGuest ? seededExperimentFor(opp.title) : undefined;
+  const fallback = seeded ? { text: seeded.hypothesis, source: "demo" as const } : { text: templateHypothesis(change, metric, evidenceText), source: "template" as const };
   const model = ctx.providers.uxDirector.model;
-  if (model) {
-    try {
-      const r = await model.call({
-        model: ctx.config.UX_DIRECTOR_MODEL_Q2,
-        effort: "low",
-        maxTokens: 1500,
-        system:
-          'You draft one A/B test hypothesis for an online store, in plain spoken English, in exactly this form: "If we <change>, then <metric> will <go up|go down> because <evidence>." Use only the evidence given. No numbers that are not in the evidence. No em dashes.',
-        input: `<evidence>${JSON.stringify({ change, problem: opp.problem, affected_sessions: opp.affectedCount, total_sessions: opp.totalSessions, metric: METRIC_LABELS[metric] })}</evidence>`,
-        schema: HypothesisOutput,
-        timeoutMs: 15_000,
-        maxRetries: 0,
-      });
-      const text = r.output.hypothesis.trim();
-      if (/^If we .+, then .+ because .+/i.test(text) && !text.includes("—")) return { text, source: "ux_director" };
-    } catch (err) {
-      ctx.log.warn({ err: (err as Error).message }, "hypothesis draft failed; using the template");
-    }
+  if (!model || !aiAvailable(ctx, isGuest)) return fallback;
+  if (isGuest && !(await guestMayUseAi(ctx, userId, "drafts"))) return fallback;
+  const evidence = `<evidence>${JSON.stringify({ ...JSON.parse(evidenceJson(opp)), change, metric: METRIC_LABELS[metric] })}</evidence>`;
+  try {
+    const r = await model.call({
+      model: ctx.config.UX_DIRECTOR_MODEL_Q2,
+      effort: "low",
+      maxTokens: 1500,
+      system: HYPOTHESIS_SYSTEM,
+      input: evidence,
+      schema: HypothesisOutput,
+      timeoutMs: isGuest ? GUEST_AI_TIMEOUT_MS : BUILDER_AI_TIMEOUT_MS,
+      maxRetries: 0,
+    });
+    const text = noDashes(r.output.hypothesis.trim());
+    if (/^If we .+, then .+ because .+/i.test(text) && onlyKnownNumbers(text, evidence)) return { text, source: "ux_director" };
+    ctx.log.warn("hypothesis draft was off-format or used numbers not in the evidence; using the fallback");
+  } catch (err) {
+    ctx.log.warn({ err: (err as Error).message }, "hypothesis draft failed; using the fallback");
   }
-  return { text: templateHypothesis(change, metric, evidence), source: "template" };
+  return fallback;
 }
 
 function checklist(e: Loaded): ExperimentDto["handoff"] {
@@ -185,11 +198,13 @@ export async function createExperiment(ctx: AppContext, userId: string, isGuest:
   const input = CreateExperimentSchema.parse(raw);
   const opp = input.opportunityId ? await ctx.db.opportunity.findFirst({ where: { id: input.opportunityId, projectId: project.id } }) : null;
   if (input.opportunityId && !opp) throw new AppError(404, "not_found", "Opportunity not found.");
-  const primary: ExperimentMetric = input.primaryMetric ?? (opp && /checkout|delivery|cart/i.test(`${opp.title} ${opp.problem}`) ? "purchase_conversion" : "add_to_cart_rate");
+  // Sample-store plans default to the seeded experiment's metrics and sample size, so they match the walkthrough.
+  const seeded = opp && (isGuest || project.isSample) ? seededExperimentFor(opp.title) : undefined;
+  const primary: ExperimentMetric = input.primaryMetric ?? seeded?.primaryMetric ?? (opp && /checkout|delivery|cart/i.test(`${opp.title} ${opp.problem}`) ? "purchase_conversion" : "add_to_cart_rate");
   const drafted = input.hypothesis
     ? { text: input.hypothesis, source: "owner" as const }
     : opp
-      ? await draftHypothesis(ctx, isGuest, opp, primary)
+      ? await draftHypothesis(ctx, userId, isGuest, opp, primary)
       : { text: "", source: "owner" as const };
   const change = input.changeDescription ?? opp?.suggestion ?? opp?.title ?? "";
   const e = await ctx.db.$transaction(async (tx) => {
@@ -202,8 +217,8 @@ export async function createExperiment(ctx: AppContext, userId: string, isGuest:
         hypothesisSource: drafted.source,
         changeDescription: change,
         primaryMetric: primary,
-        secondaryMetrics: input.secondaryMetrics ?? (primary === "purchase_conversion" ? [] : ["purchase_conversion"]),
-        minSamplePerVariant: input.minSamplePerVariant ?? 1000,
+        secondaryMetrics: input.secondaryMetrics ?? (seeded && primary === seeded.primaryMetric ? [...seeded.secondaryMetrics] : undefined) ?? (primary === "purchase_conversion" ? [] : ["purchase_conversion"]),
+        minSamplePerVariant: input.minSamplePerVariant ?? seeded?.minSamplePerVariant ?? 1000,
         variants: {
           create: [
             { key: "original", name: "Original", description: "What shoppers see today.", position: 0 },

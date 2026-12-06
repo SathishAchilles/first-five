@@ -110,7 +110,9 @@ export async function listOpportunities(ctx: AppContext, userId: string, project
     : [];
   const byId = new Map(sessions.map((s) => [s.id, s]));
   const dtos = rows.map((r) => toDto(r, byId));
-  dtos.sort((a, b) => b.priority.score - a.priority.score || b.affectedCount - a.affectedCount || a.title.localeCompare(b.title));
+  // Fixed and dismissed work sinks below anything still open, planned or testing, whatever its score.
+  const closed = (d: OpportunityDto) => (d.status === "fixed" || d.status === "dismissed" ? 1 : 0);
+  dtos.sort((a, b) => closed(a) - closed(b) || b.priority.score - a.priority.score || b.affectedCount - a.affectedCount || a.title.localeCompare(b.title));
   return dtos.map((d, i) => ({ ...d, rank: i + 1 }));
 }
 

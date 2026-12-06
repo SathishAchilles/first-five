@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareProportions, SKIN_AND_CO, STORE_METRICS } from "@firstfive/shared";
+import { compareProportions, NEUTRAL_AFTER_VISIT, SKIN_AND_CO, STORE_METRICS } from "@firstfive/shared";
 
 describe("VELORA dataset", () => {
   it("channel totals add up to the store metrics", () => {
@@ -59,5 +59,38 @@ describe("VELORA dataset", () => {
     expect(SKIN_AND_CO.sessions[119]!.label).toBe("Shopper 120");
     const featured = SKIN_AND_CO.sessions[0]!;
     expect(featured).toMatchObject({ channel: "organic_search", problem: "missing_info", completed: false, feedback: "I couldn't find whether it's fragrance-free." });
+  });
+
+  it("after-visit answers are never a copy of the in-page answer", () => {
+    for (const p of SKIN_AND_CO.problems) {
+      expect(p.afterVisit.length).toBeGreaterThan(0);
+      for (const a of p.afterVisit) {
+        expect(p.quotes).not.toContain(a);
+        expect(a).not.toMatch(/[—–]/);
+      }
+    }
+    for (const s of SKIN_AND_CO.sessions) {
+      if (s.afterVisit) expect(s.afterVisit).not.toBe(s.feedback);
+      if (s.problem) expect(SKIN_AND_CO.problems.find((p) => p.key === s.problem)!.afterVisit).toContain(s.afterVisit);
+      else if (s.afterVisit) expect(NEUTRAL_AFTER_VISIT).toContain(s.afterVisit);
+      if (!s.completed && !s.problem) expect(s.afterVisit).toBeNull();
+    }
+    expect(SKIN_AND_CO.sessions.some((s) => !s.problem && s.afterVisit)).toBe(true);
+  });
+
+  it("the featured shopper's events match the story timeline", () => {
+    const toSec = (at: string) => Number(at.slice(0, 2)) * 60 + Number(at.slice(3));
+    const featured = SKIN_AND_CO.sessions[0]!;
+    const at = (name: string, n = 0) => featured.events.filter((e) => e.name === name)[n]!.offsetSec;
+    const clicks = featured.events.filter((e) => e.name === "ff_element_clicked");
+    expect(clicks.map((c) => [c.elementKey, c.offsetSec])).toEqual([
+      ["tab-ingredients", toSec("00:31")],
+      ["tab-reviews", toSec("01:24")],
+      ["tab-ingredients", toSec("01:58")],
+    ]);
+    expect(featured.events[0]).toMatchObject({ name: "ff_page_viewed", offsetSec: 0 });
+    expect(at("ff_prompt_shown")).toBe(toSec(SKIN_AND_CO.storyJourney.find((s) => s.kind === "asked")!.at));
+    expect(at("ff_prompt_answered")).toBe(toSec(SKIN_AND_CO.storyJourney.find((s) => s.kind === "confirmed")!.at));
+    expect(featured.events.find((e) => e.name === "ff_prompt_answered")!.prompt!.answer).toBe(SKIN_AND_CO.storyJourney.find((s) => s.kind === "confirmed")!.text);
   });
 });

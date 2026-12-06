@@ -5,6 +5,7 @@ import {
   REPORT_STATUS_LABELS,
   SESSION_STATUS_LABELS,
   STUDY_STATUS_LABELS,
+  VELORA,
   type FeedbackStatus,
   type IntegrationStatus,
   type ProviderStatus,
@@ -91,4 +92,21 @@ export function ProviderBadge({ status }: { status: ProviderStatus }) {
       {PROVIDER_STATUS_LABELS[status]}
     </Pill>
   );
+}
+
+/** What each sample-store channel's shoppers are called when a problem's evidence pool is that channel. */
+const SAMPLE_COHORT: Partial<Record<string, string>> = { organic_search: "sensitive-skin", referral: "creator", instagram_ads: "Instagram" };
+
+/**
+ * "9 of 40 sensitive-skin shoppers" when the evidence pool is one channel's shoppers on the sample store,
+ * otherwise "N of M shoppers". Counts are people, never "sessions".
+ */
+export function evidenceCount(o: { title: string; affectedCount: number; totalSessions: number }, isSample: boolean): string {
+  let cohort: string | undefined;
+  if (isSample) {
+    const opp = VELORA.opportunities.find((x) => x.title === o.title);
+    const problem = opp && VELORA.problems.find((p) => p.key === opp.problem);
+    if (problem?.channel && problem.outOf === o.totalSessions) cohort = SAMPLE_COHORT[problem.channel];
+  }
+  return `${o.affectedCount} of ${o.totalSessions} ${cohort ? `${cohort} ` : ""}shoppers`;
 }

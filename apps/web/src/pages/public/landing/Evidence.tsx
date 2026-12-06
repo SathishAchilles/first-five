@@ -1,21 +1,24 @@
 import { ACTION_LABELS, VELORA, type OpportunityAction } from "@firstfive/shared";
 import clsx from "clsx";
 import { ArrowRight } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ProductPageMock } from "../../../components/storefront";
 import { useStoryPlayer } from "../../../lib/story";
 import { Section, StoryControls } from "./kit";
 
 // ───────────────────────────── 6. Find out ─────────────────────────────
 
-const KIND_LABEL = { observed: "Observed", asked: "Asked", confirmed: "Reported", insight: "Possible explanation" } as const;
+const KIND_LABEL = { observed: "Observed", asked: "Asked by First Five's AI", confirmed: "Reported by the shopper", insight: "Possible explanation" } as const;
 const KIND_TONE = { observed: "text-slate-ink", asked: "text-forest", confirmed: "text-coral-ink", insight: "text-growth-ink" } as const;
 
 export function FindOut() {
   const journey = VELORA.storyJourney;
   const total = journey.length + 1;
   const story = useStoryPlayer(total, 1500);
-  const s = story.step;
+  // Until playback first starts, show the whole story so nothing looks disabled.
+  const started = useRef(false);
+  if (story.playing || story.step !== 0) started.current = true;
+  const s = started.current ? story.step : total - 1;
   const focus = s === 1 || s === 3 ? "ingredients" : s === 2 ? "reviews" : null;
   const asked = s >= 4;
   const answered = s >= 5;
@@ -26,11 +29,11 @@ export function FindOut() {
     <Section
       id="product"
       title="Don't guess what shoppers need. Find out."
-      intro="Follow one VELORA shopper who searched for a moisturiser for sensitive skin. First Five watches what they do, asks one optional question while they're still on the page, and checks whether others had the same problem."
+      intro="Follow one VELORA shopper who searched for a moisturiser for sensitive skin. First Five's AI notices when a shopper seems stuck and asks one optional question on the page. It links the answer with what they did, groups similar answers into a pattern, explains the likely reason and drafts a change to test. You approve it before anything changes."
     >
       <div ref={story.ref} className="grid gap-10 lg:grid-cols-[1.15fr_1fr] lg:gap-14">
         {/* The shopper's screen */}
-        <div>
+        <div className="self-start lg:sticky lg:top-24">
           <div className="relative">
             <ProductPageMock size="lg" focus={focus} />
             <div
@@ -72,9 +75,9 @@ export function FindOut() {
           </ol>
 
           <div className={clsx("border-t border-obsidian pt-5 transition-opacity duration-500", s >= 6 ? "opacity-100" : "opacity-25")}>
-            <p className="text-[12px] font-semibold text-growth-ink">Possible explanation</p>
-            <p className="mt-1 text-[15px] text-obsidian">Is it just this shopper? First Five looks for the same pattern in other visits.</p>
-            <div className="mt-3 flex flex-wrap gap-[5px]" role="img" aria-label={`${p.affectedSessions} of ${p.outOf} sensitive-skin visitors showed the same pattern`}>
+            <p className="text-[12px] font-semibold text-growth-ink">Pattern found by First Five's AI</p>
+            <p className="mt-1 text-[15px] text-obsidian">Is it just this shopper? First Five's AI groups similar answers and looks for the same pattern in other visits.</p>
+            <div className="mt-3 flex flex-wrap gap-[5px]" role="img" aria-label={`${p.affectedSessions} of ${p.outOf} sensitive-skin shoppers showed the same pattern`}>
               {Array.from({ length: p.outOf }, (_, i) => (
                 <span
                   key={i}
@@ -87,14 +90,14 @@ export function FindOut() {
               <span className="font-semibold text-obsidian">
                 {p.affectedSessions} of {p.outOf}
               </span>{" "}
-              sensitive-skin visitors showed the same pattern.
+              sensitive-skin shoppers showed the same pattern.
             </p>
           </div>
 
           <div className={clsx("mt-5 rounded-xl bg-obsidian p-5 transition-all duration-500", s >= 7 ? "opacity-100" : "opacity-25")}>
-            <p className="text-[12px] font-semibold text-growth">Recommendation</p>
+            <p className="text-[12px] font-semibold text-growth">Likely reason and a change to test, drafted by First Five's AI</p>
             <p className="mt-1 text-[20px] font-semibold leading-snug text-ivory">{opp.title}.</p>
-            <p className="mt-2 text-[14px] leading-relaxed text-sage">One answer is a clue, not a universal cause. A repeated pattern is a reason to test.</p>
+            <p className="mt-2 text-[14px] leading-relaxed text-sage">One answer is a clue, not a universal cause. A repeated pattern is a reason to test. The owner approves the change first.</p>
           </div>
         </div>
       </div>
@@ -155,7 +158,7 @@ export function Decide() {
           <p className={clsx("mt-6 text-[14px]", sel === "improve_page" ? "text-growth-ink" : "text-ink-muted")}>
             {sel === "improve_page" ? (
               <a href="#variations" className="inline-flex items-center gap-1.5 font-semibold text-forest underline decoration-sage underline-offset-4 hover:decoration-forest">
-                First Five can create a page version to test <ArrowRight className="h-4 w-4" aria-hidden />
+                First Five can draft a page change to test <ArrowRight className="h-4 w-4" aria-hidden />
               </a>
             ) : sel === "keep_investigating" ? (
               "First Five keeps asking shoppers before anything changes."

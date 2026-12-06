@@ -9,6 +9,7 @@ import { safeEqualHex, sha256 } from "../lib/crypto";
 import { checkCode, redeemCode } from "../services/access-codes";
 import { checkSetPasswordToken, setPasswordFromToken } from "../services/admin-onboard";
 import { createAuthSession, destroyAuthSession, login, SESSION_COOKIE, signup } from "../services/auth";
+import { aiAvailable } from "../services/ai-evidence";
 import { getEntitlement } from "../services/entitlements";
 import { createCheckout, getOrderStatus, paidOffer } from "../services/payments";
 import { submitUtr } from "../services/upi";
@@ -28,6 +29,8 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
     return {
       user: { id: user.id, email: user.email, name: user.name, role: user.role, createdAt: user.createdAt.toISOString(), isGuest: user.isGuest },
       entitlement: await getEntitlement(ctx.db, ctx.config, user.id),
+      /** Real model output (hypothesis drafts, evidence explanations) is available to this viewer. */
+      aiAvailable: aiAvailable(ctx, user.isGuest),
       impersonation: impersonation ? { clientEmail: user.email, expiresAt: impersonation.expiresAt.toISOString() } : null,
     };
   };

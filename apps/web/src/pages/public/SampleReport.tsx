@@ -34,7 +34,7 @@ const FINDINGS: ViewFinding[] = [
   {
     title: "The workspace name step caused repeated clicks",
     observed: "2 participants clicked “Continue” on /onboarding/workspace more than once before the page moved on.",
-    quotes: [{ text: "I wasn't sure if it had saved — nothing seemed to happen.", who: "Participant 4" }],
+    quotes: [{ text: "I wasn't sure if it had saved. Nothing seemed to happen.", who: "Participant 4" }],
     interpretation: "The button may not give enough feedback while it is working.",
     evidenceStrength: "inconclusive",
     suggestion: "Show a loading state on “Continue” and disable it while the workspace is being created.",
@@ -49,11 +49,11 @@ export function SampleReportPage() {
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 sm:py-14">
       <ReportDocument
         banner={
-          <Alert tone="warning" title="Example report — illustrative data">
+          <Alert tone="warning" title="Example report: illustrative data">
             This page shows what a First Five report looks like. The website, participants, numbers and quotes are made up for demonstration.
           </Alert>
         }
-        title="Onboarding test — findings"
+        title="Onboarding test: findings"
         studyName="Example: Acme Notes (fictional)"
         task="Create an account and reach the dashboard."
         goalType="page_reached"

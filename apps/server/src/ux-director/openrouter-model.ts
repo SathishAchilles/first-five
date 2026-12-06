@@ -3,7 +3,8 @@
  * UX_DIRECTOR_PROVIDER=openrouter. Same contract as the Gemini client:
  * schema-constrained JSON (zod v4 → JSON Schema, re-validated locally),
  * bounded retries on 429/5xx/network errors, and usage/duration capture.
- * Uses OpenRouter's OpenAI-compatible chat completions endpoint.
+ * Uses OpenRouter's OpenAI-compatible chat completions endpoint. Defaults to
+ * google/gemini-3.8-flash (fast enough for the 10 second guest timeout).
  */
 import { z } from "zod/v4";
 import { emptyUsage, ModelCallError, type CallUsage, type ModelRequest, type ModelResult } from "./model";

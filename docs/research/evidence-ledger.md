@@ -28,7 +28,7 @@ Reddit was not used.
 | Context | Running TikTok ads with good click-through. Saw nobody reach checkout, so changed "Add to Cart" to route straight to checkout. Then got checkout visits but no purchases. Test orders via PayPal and card worked. |
 | Verification status | Verified exact. The brief's expected text "I'm having a really tough time figuring out what's wrong" is an exact prefix, but the original uses curly `’`, not ASCII `'`, and the sentence goes on with "with my Shopify store funnel." |
 | Why it matters | A merchant changes the checkout flow and still cannot see why shoppers don't buy. This is the gap First Five targets. |
-| Used on site | Landing section 2, "Real people, real problems" (first quote) |
+| Used on site | Landing section 2, "Getting visitors is hard enough. Figuring out why they don't buy shouldn't be.": first of the two shorter quotes, with source link |
 | Limitations | Shared limitations. The merchant says about 20 of the checkout visits were their own tests. |
 
 ## Q2. Meta ads traffic, no sales (December 2025)
@@ -44,7 +44,7 @@ Reddit was not used.
 | Context | UK minimalist streetwear store. Asks what to look at first: product page, ads, offers or trust. |
 | Verification status | Verified exact |
 | Why it matters | Recent (2025) and a clear case of paying for traffic without knowing which part of the store is failing. |
-| Used on site | Landing section 2, "Real people, real problems" |
+| Used on site | Landing section 2, "Getting visitors is hard enough. Figuring out why they don't buy shouldn't be.": second of the two shorter quotes, with source link |
 | Limitations | Shared limitations. No numbers are given. |
 
 ## Q3. Traffic but no sales (May 2021)
@@ -60,7 +60,7 @@ Reddit was not used.
 | Context | Running ads for 2.5 months with one sale that wasn't from family or friends. Considering closing the store. |
 | Verification status | Verified exact. Matches the brief's expected text, which has no apostrophes. "200-300" in the original uses a hyphen. |
 | Why it matters | States directly that the owner does not know the reason, despite steady traffic. |
-| Used on site | Landing section 2, "Real people, real problems" |
+| Used on site | Landing section 2, "Getting visitors is hard enough. Figuring out why they don't buy shouldn't be.": the large lead quote, with its context line and source link |
 | Limitations | Shared limitations. 2021 is old, so use it with the newer quotes. |
 
 ## Q4. Added to cart, no sales; removed the button (March 2024)
@@ -76,7 +76,7 @@ Reddit was not used.
 | Context | New store on Meta ads: about 100 visitors a day, 450 over 4 days, 60 add-to-carts, 0 sales. They removed the add to cart button with no way to tell whether it helped. "We can barely affort paying for ads" (sic). |
 | Verification status | Verified exact |
 | Why it matters | Shows a site change made on a guess, with no measurement. |
-| Used on site | Landing section 2, "Real people, real problems" (fourth quote, optional) |
+| Used on site | Ledger only. It is in `MERCHANT_QUOTES` but the page shows only the lead quote and the next two, so it is not displayed. |
 | Limitations | Shared limitations. Small sample of 4 days. |
 
 ## Q5. Spent $200 on ads, no add to cart (October 2026). Recorded but not used.
@@ -90,7 +90,7 @@ Reddit was not used.
 | Context | Store a week old. Google and Meta campaigns bring visitors who leave in under a minute with no add to cart or purchase. |
 | Verification status | Verified exact (spelling errors are in the original) |
 | Why it matters | Most recent example. |
-| Used on site | Not used. The typos would read as mockery if quoted on the page. Kept as a backup. |
+| Used on site | Ledger only. Not in `MERCHANT_QUOTES`. The typos would read as mockery if quoted on the page. Kept as a backup. |
 | Limitations | Shared limitations. Store one week old. |
 
 ---
@@ -109,7 +109,7 @@ Reddit was not used.
 | Version note | The Wayback snapshot of 2026-06-03 showed older figures: 43% just browsing; 39% extra costs, 21% delivery too slow, 19% didn't trust the site, 19% forced account. The current page (2026-10-28) has 42 / 40 / 20 / 19 / 18. Recheck before launch, because Baymard updates these figures. |
 | Verification status | Verified exact for the figures and wording on the live page. Base: verified paraphrase only (population named, sample size and time window not published). "Last 3 months" and "US adults": Not verifiable on the current page. |
 | Why it matters | Even after removing casual browsers, the top reasons shoppers leave are costs, delivery and trust. A merchant can't see these from traffic numbers alone, which is the problem First Five addresses. |
-| Used on site | Landing section 2, "Real people, real problems", shown next to the merchant quotes |
+| Used on site | Landing section 2, "Getting visitors is hard enough. Figuring out why they don't buy shouldn't be.": the 42% "just browsing" headline only, shown beside the quotes with a link to the page. The 40% / 20% / 19% / 18% reasons (`SHOPPER_STATS.otherReasons`) are ledger only and not displayed. |
 | Limitations | Only US shoppers, not India or other markets. These are self-reported survey answers, not observed behavior. Cart abandonment is one point in the funnel and does not cover shoppers who leave before adding to cart. Baymard sells UX research, so the framing supports its own offering. |
 
 ## Not verifiable / not used

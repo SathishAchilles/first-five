@@ -8,6 +8,7 @@
  */
 import type { AppConfig } from "../config";
 import { GeminiModelClient } from "../ux-director/gemini-model";
+import { OpenRouterModelClient } from "../ux-director/openrouter-model";
 import { ModelClient, ModelCallError, type CallUsage, type ModelRequest, type ModelResult } from "../ux-director/model";
 import { Q2_SYSTEM, q2PlatformClause } from "../ux-director/prompts";
 import { Q2OutputSchema } from "../ux-director/schemas";
@@ -61,7 +62,8 @@ export interface UxDirectorProvider {
 export const Q2_MAX_LENGTH = 300;
 
 /** The API key the selected provider needs. */
-export function uxDirectorKeyName(config: AppConfig): "ANTHROPIC_API_KEY" | "GEMINI_API_KEY" {
+export function uxDirectorKeyName(config: AppConfig): "ANTHROPIC_API_KEY" | "GEMINI_API_KEY" | "OPENROUTER_API_KEY" {
+  if (config.UX_DIRECTOR_PROVIDER === "openrouter") return "OPENROUTER_API_KEY";
   return config.UX_DIRECTOR_PROVIDER === "gemini" ? "GEMINI_API_KEY" : "ANTHROPIC_API_KEY";
 }
 
@@ -73,7 +75,13 @@ export class InHouseUxDirector implements UxDirectorProvider {
   constructor(private readonly config: AppConfig) {
     const apiKey = config[uxDirectorKeyName(config)];
     if (!apiKey) this.model = null;
-    else this.model = config.UX_DIRECTOR_PROVIDER === "gemini" ? new GeminiModelClient(apiKey) : new ModelClient(apiKey);
+    else
+      this.model =
+        config.UX_DIRECTOR_PROVIDER === "openrouter"
+          ? new OpenRouterModelClient(apiKey)
+          : config.UX_DIRECTOR_PROVIDER === "gemini"
+            ? new GeminiModelClient(apiKey)
+            : new ModelClient(apiKey);
   }
 
   get configured() {

@@ -100,9 +100,11 @@ const EnvSchema = z.object({
   POSTHOG_PROJECT_ID: optionalString,
 
   // UX Director (in house): Claude models via the Anthropic API, or Gemini as an alternative.
-  UX_DIRECTOR_PROVIDER: z.enum(["anthropic", "gemini"]).default("anthropic"),
+  UX_DIRECTOR_PROVIDER: z.enum(["anthropic", "gemini", "openrouter"]).default("anthropic"),
   ANTHROPIC_API_KEY: optionalString,
   GEMINI_API_KEY: optionalString,
+  /** OpenRouter key, used when UX_DIRECTOR_PROVIDER=openrouter (Claude through OpenRouter). */
+  OPENROUTER_API_KEY: optionalString,
   /** Per-step models; unset means the provider's default (see UX_DIRECTOR_DEFAULT_MODEL). */
   UX_DIRECTOR_MODEL_Q2: optionalString,
   UX_DIRECTOR_MODEL_MAP: optionalString,
@@ -137,9 +139,9 @@ const EnvSchema = z.object({
 });
 
 /** Claude defaults to Sonnet for every step (half Opus's price); set UX_DIRECTOR_MODEL_* to move a step to Opus or Haiku. */
-export const UX_DIRECTOR_DEFAULT_MODEL = { anthropic: "claude-sonnet-5-5", gemini: "gemini-3.8-flash" } as const;
+export const UX_DIRECTOR_DEFAULT_MODEL = { anthropic: "claude-sonnet-5-5", gemini: "gemini-3.8-flash", openrouter: "anthropic/claude-haiku-5.5" } as const;
 /** Gemini scoring defaults to Pro: the rubric judgments are the quality gate, and Pro is the stronger judge. */
-export const UX_DIRECTOR_DEFAULT_SCORE_MODEL = { anthropic: "claude-sonnet-5-5", gemini: "gemini-3.1-pro-preview" } as const;
+export const UX_DIRECTOR_DEFAULT_SCORE_MODEL = { anthropic: "claude-sonnet-5-5", gemini: "gemini-3.1-pro-preview", openrouter: "anthropic/claude-sonnet-5.5" } as const;
 
 type UxDirectorModelKey = "UX_DIRECTOR_MODEL_Q2" | "UX_DIRECTOR_MODEL_MAP" | "UX_DIRECTOR_MODEL_REDUCE" | "UX_DIRECTOR_MODEL_SCORE";
 

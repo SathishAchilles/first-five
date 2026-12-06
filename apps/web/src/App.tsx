@@ -25,9 +25,8 @@ import { WebsitesPage } from "./pages/app/Websites";
 import { FeedbackPage } from "./pages/participant/Feedback";
 import { StudyWelcomePage } from "./pages/participant/StudyWelcome";
 import { DemoPage } from "./pages/public/Demo";
-import { JudgesPage } from "./pages/public/Judges";
-import { TourPage } from "./pages/public/Tour";
-import { FirstProjectTab } from "./pages/app/FirstProjectTab";
+import { JudgePage, JudgeRedirect } from "./pages/public/Judge";
+import { FirstProjectTab, ShopperJourneysRedirect } from "./pages/app/FirstProjectTab";
 import { LandingPage } from "./pages/public/Landing";
 import { LoginPage, SetPasswordPage, SignupPage } from "./pages/public/Auth";
 import { AccessPage, CheckoutPage, PaymentStatusPage, PrivacyPage, RedeemPage, TermsPage, WaitlistPage, WaitlistSuccessPage } from "./pages/public/Funnel";
@@ -55,7 +54,6 @@ export function App() {
       <Route element={<MarketingLayout />}>
         <Route path="/" element={<LandingPage />} />
         <Route path="/sample-report" element={<SampleReportPage />} />
-        <Route path="/judges" element={<JudgesPage />} />
       </Route>
       <Route path="/waitlist" element={<WaitlistPage />} />
       <Route path="/waitlist/success" element={<WaitlistSuccessPage />} />
@@ -66,7 +64,9 @@ export function App() {
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/terms" element={<TermsPage />} />
       <Route path="/demo" element={<DemoPage />} />
-      <Route path="/tour" element={<TourPage />} />
+      <Route path="/judge" element={<JudgePage />} />
+      <Route path="/judges" element={<JudgeRedirect />} />
+      <Route path="/tour" element={<JudgeRedirect />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
       <Route path="/set-password" element={<SetPasswordPage />} />
@@ -84,7 +84,10 @@ export function App() {
           </RequireAuth>
         }
       >
-        <Route index element={<Navigate to="/app/websites" replace />} />
+        <Route index element={<Navigate to="/app/overview" replace />} />
+        <Route path="overview" element={<FirstProjectTab tab="overview" />} />
+        <Route path="journeys" element={<ShopperJourneysRedirect />} />
+        <Route path="feedback" element={<FirstProjectTab tab="feedback" />} />
         <Route path="websites" element={<WebsitesPage />} />
         <Route path="websites/new" element={<NewWebsitePage />} />
         <Route path="websites/:id/*" element={<WebsiteDetailPage />} />

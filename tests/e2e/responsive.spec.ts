@@ -10,7 +10,7 @@ test("mobile navigation and layouts have no horizontal overflow", async ({ page 
   await page.goto("/");
   await page.getByRole("button", { name: "Open menu" }).click();
   const menu = page.locator("#marketing-menu");
-  for (const name of ["How it works", "Product", "For judges", "Try First Five"]) await expect(menu.getByRole("link", { name })).toBeVisible();
+  for (const name of ["How it works", "Product", "For judges", "Explore First Five"]) await expect(menu.getByRole("link", { name })).toBeVisible();
   // The demo app works on a phone, with no login.
   await page.goto("/app");
   await expect(page.getByText("Sample store. All data is fictional.").first()).toBeVisible({ timeout: 20_000 });
@@ -21,7 +21,7 @@ test("mobile navigation and layouts have no horizontal overflow", async ({ page 
   await expect(page).toHaveURL(/\/opportunities/);
 });
 
-for (const width of [360, 768, 1440]) {
+for (const width of [360, 390, 768, 1280, 1440]) {
   test(`landing has no horizontal overflow at ${width}px`, async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width, height: 900 } });
     const page = await ctx.newPage();

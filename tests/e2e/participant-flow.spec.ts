@@ -42,7 +42,7 @@ test("connect (fixture) → launch → participant consents → finishes → fee
   });
   expect(setupRes.status()).toBe(200);
 
-  await page.getByRole("link", { name: "Journey" }).click();
+  await page.getByRole("link", { name: "Setup walkthrough" }).click();
   await expect(page.getByText("Connected").first()).toBeVisible();
   await expect(page.getByText("/dashboard").first()).toBeVisible();
 
@@ -50,6 +50,8 @@ test("connect (fixture) → launch → participant consents → finishes → fee
   await page.goto(`/app/tests/new?website=${projectId}`);
   await page.getByLabel("Give your test a name").fill("Onboarding test");
   await page.getByLabel("What should someone be able to do?").fill("Create an account and reach the dashboard.");
+  // The start field becomes a dropdown once the discovered pages have loaded.
+  await expect(page.getByRole("combobox", { name: "Where should they begin?" })).toBeVisible();
   await page.getByLabel("Where should they begin?").selectOption("/signup");
   await page.getByLabel("A destination page was reached").check();
   await page.getByLabel("Destination page", { exact: true }).selectOption("/dashboard");
@@ -98,7 +100,7 @@ test("connect (fixture) → launch → participant consents → finishes → fee
   await page.getByRole("link", { name: "Go to test overview" }).click();
   await page.reload();
   await expect(page.getByText("Completed").first()).toBeVisible();
-  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: /^Participants/ }).click();
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: /^Sessions/ }).click();
   await page.getByRole("link", { name: "Participant 1" }).click();
   await expect(page.getByText("Goal verified")).toBeVisible();
   await expect(page.getByText("“A shorter signup form.”")).toBeVisible();

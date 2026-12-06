@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { Alert, Button, Card, CardHeader, EmptyState, ErrorState, Pill, Spinner, Stat } from "../../components/ui";
 import { SampleDataNote } from "../../components/demo";
 import { api, ApiError, errorMessage, post } from "../../lib/api";
-import { formatInr, formatNumber, formatPct } from "../../lib/money";
+import { currencyFor, formatMoney, formatNumber, formatPct } from "../../lib/money";
 
 const CSV_EXAMPLE = "date,channel,visitors,orders,revenue,spend\n2026-11-01,instagram_ads,560,8,8400,6000\n2026-11-01,organic_search,280,7,7350,";
 
@@ -14,6 +14,8 @@ export function AcquisitionTab({ project }: { project: ProjectDetail }) {
   if (q.isLoading) return <Spinner />;
   if (q.error) return <ErrorState message={errorMessage(q.error)} onRetry={() => q.refetch()} />;
   const d = q.data!;
+  const currency = d.project.currency || currencyFor(d.project);
+  const money = (n: number) => formatMoney(n, currency);
   const hasPerf = d.channels.length > 0;
   const hasBehaviour = d.behaviour.length > 0;
   const maxVisitors = Math.max(1, ...d.channels.map((c) => c.visitors));
@@ -29,8 +31,8 @@ export function AcquisitionTab({ project }: { project: ProjectDetail }) {
             description={
               <>
                 Add <code className="font-mono text-[13px]">utm_source</code>, <code className="font-mono text-[13px]">utm_medium</code> and{" "}
-                <code className="font-mono text-[13px]">utm_campaign</code> to your study link wherever you share it (for example in an Instagram ad). First Five records where each
-                participant came from. You can also import your channel numbers as a CSV below.
+                <code className="font-mono text-[13px]">utm_campaign</code> to your links wherever you share them (for example in an Instagram ad). First Five records where each
+                shopper came from. You can also import your channel numbers as a CSV below.
               </>
             }
           />
@@ -46,7 +48,7 @@ export function AcquisitionTab({ project }: { project: ProjectDetail }) {
           <div className="grid gap-6 border-b border-line px-5 py-5 sm:grid-cols-3 sm:px-6">
             <Stat label="Visitors" value={formatNumber(d.totals.visitors)} />
             <Stat label="Orders" value={formatNumber(d.totals.orders)} sub={`${formatPct(d.totals.conversion.exact)} conversion`} />
-            <Stat label="Revenue" value={formatInr(d.totals.revenue)} />
+            <Stat label="Revenue" value={money(d.totals.revenue)} />
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-sm">
@@ -78,9 +80,9 @@ export function AcquisitionTab({ project }: { project: ProjectDetail }) {
                         {formatNumber(c.conversion.numerator)} of {formatNumber(c.conversion.denominator)}
                       </span>
                     </td>
-                    <td className="px-3 py-3 tabular-nums">{formatInr(c.revenue)}</td>
-                    <td className="px-3 py-3 tabular-nums">{c.aov == null ? "No orders" : formatInr(c.aov)}</td>
-                    <td className="px-5 py-3 tabular-nums sm:px-6">{c.spend == null ? "No spend" : formatInr(c.spend)}</td>
+                    <td className="px-3 py-3 tabular-nums">{money(c.revenue)}</td>
+                    <td className="px-3 py-3 tabular-nums">{c.aov == null ? "No orders" : money(c.aov)}</td>
+                    <td className="px-5 py-3 tabular-nums sm:px-6">{c.spend == null ? "No spend" : money(c.spend)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -91,14 +93,14 @@ export function AcquisitionTab({ project }: { project: ProjectDetail }) {
 
       {hasBehaviour && (
         <Card>
-          <CardHeader title="What shoppers from each channel did" description="From study sessions, grouped by where each participant came from." />
+          <CardHeader title="What shoppers from each channel did" description="From shopper journeys, grouped by where each shopper came from." />
           <ul className="divide-y divide-line">
             {d.behaviour.map((b) => (
               <li key={b.channel} className="grid gap-3 px-5 py-4 sm:grid-cols-[12rem_1fr_1fr] sm:px-6">
                 <div>
                   <div className="font-medium text-ink">{b.label}</div>
                   <div className="text-sm text-ink-muted">
-                    {b.sessions} session{b.sessions === 1 ? "" : "s"} · {b.completion.percent ?? 0}% finished ({b.completed} of {b.sessions})
+                    {b.sessions} journey{b.sessions === 1 ? "" : "s"} · {b.completion.percent ?? 0}% bought ({b.completed} of {b.sessions})
                   </div>
                 </div>
                 <div className="text-sm">

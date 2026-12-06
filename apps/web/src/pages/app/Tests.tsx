@@ -15,8 +15,8 @@ export function TestsPage() {
   return (
     <>
       <PageHeader
-        title="Tests"
-        description="Each test asks participants to complete one task on your website."
+        title="Shopper journeys"
+        description="Each one asks shoppers to try one task on your store, like finding a product and buying it."
         action={studies.length > 0 && <LinkButton to="/app/tests/new" icon={Plus}>Set up a test</LinkButton>}
       />
       {studies.length === 0 ? (
@@ -24,7 +24,7 @@ export function TestsPage() {
           <EmptyState
             icon={FlaskConical}
             title="What would you like to test first?"
-            description="Pick one important journey — like signing up, onboarding or checkout."
+            description="Pick one important journey, like finding a product and buying it."
             action={<LinkButton to="/app/tests/new" icon={Plus}>Set up a test</LinkButton>}
           />
         </Card>

@@ -3,6 +3,7 @@
  * the one-tap answers generated at launch, and reading prompt events back for
  * the timeline, the after-task question and the evidence package.
  */
+import { CONTEXTUAL_QUESTION } from "@firstfive/shared";
 import { PROMPT_DEFAULTS, PROMPT_LIMITS, type IntendedStep, type PromptsConfig } from "@firstfive/sdk-contract";
 import type { Prisma, Study, StudyVersion } from "@prisma/client";
 import type { AppContext } from "../context";
@@ -11,8 +12,19 @@ import { PROMPT_ANSWERS_SYSTEM } from "../ux-director/prompts";
 import { PromptAnswersOutputSchema } from "../ux-director/schemas";
 import { eventMatches, orderEvents, promptOf, type StoredEvent, type StoredPrompt } from "./timeline";
 
-/** The question the SDK card asks; also shown next to stored answers. */
+/**
+ * The question the SDK card asks. The SDK renders this text itself (the prompts
+ * config carries no question text), so this label must match the SDK.
+ */
 export const IN_TASK_QUESTION = "What were you expecting here?";
+
+/**
+ * The question to show next to stored in-task answers. The VELORA sample store's
+ * fictional sessions were written against the landing page's question.
+ */
+export function inTaskQuestionFor(project: { isSample: boolean }): string {
+  return project.isSample ? CONTEXTUAL_QUESTION : IN_TASK_QUESTION;
+}
 
 const MAX_ONE_TAP_LENGTH = 80;
 

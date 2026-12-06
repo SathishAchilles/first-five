@@ -15,7 +15,7 @@ test("builder signs up, connects a website, gets a unique snippet, and saves a d
   await expect(page.getByText("Connected", { exact: true })).toHaveCount(0);
 
   // Journey: no invented pages.
-  await page.getByRole("link", { name: "Journey" }).click();
+  await page.getByRole("link", { name: "Setup walkthrough" }).click();
   await expect(page.getByText("We haven't discovered any pages yet.")).toBeVisible();
 
   // Draft test with unverified manual paths.

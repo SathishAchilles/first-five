@@ -192,7 +192,7 @@ export function ReportDetailPage({ apiPath, readOnly = false, backTo, sessionLin
 
 const SOURCE_LABELS: Record<ReportDetail["source"], string> = {
   owner: "Written by you",
-  ux_director: "UX Director (First Five) · scored automatically",
+  ux_director: "First Five · scored automatically",
   agenticorg: "Legacy AgenticOrg report",
 };
 
@@ -235,7 +235,7 @@ function PublishPanel({ r, run, pending }: { r: ReportDetail; run: (path: string
           )}
           {r.status === "processing" && (
             <p className="mt-4 flex items-center gap-2 text-sm text-ink-muted">
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> The UX Director is analysing each attempt, then scoring every finding. This page updates on its own.
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> First Five is analysing each attempt, then scoring every finding. This page updates on its own.
             </p>
           )}
           {r.status === "failed" && (

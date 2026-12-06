@@ -71,7 +71,7 @@ export function SessionDetailPage({ apiPath, backTo }: { apiPath?: string; backT
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2 text-sm">
-                      <span className={e.name === "ff_prompt_suppressed" ? "text-ink-muted" : "font-medium"}>{describeEvent(e)}</span>
+                      <span className={e.name === "ff_prompt_suppressed" ? "text-ink-muted" : "font-medium"}>{describeEvent(e, s.inTaskQuestion)}</span>
                       {e.isGoal && (
                         <Pill tone="success">
                           <Flag className="h-3 w-3" aria-hidden /> Goal verified
@@ -109,7 +109,7 @@ export function SessionDetailPage({ apiPath, backTo }: { apiPath?: string; backT
           <div className="space-y-5 p-5 sm:p-6">
             {s.inTaskAnswers.length > 0 && (
               <div>
-                <div className="text-sm font-medium">During the task: “What were you expecting here?”</div>
+                <div className="text-sm font-medium">While shopping: “{s.inTaskQuestion}”</div>
                 <ul className="mt-1 space-y-2">
                   {s.inTaskAnswers.map((a) => (
                     <li key={a.eventId} className="text-sm">

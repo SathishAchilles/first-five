@@ -25,15 +25,16 @@
   }
 }
 
-/* Landing hero: a soft pulse along each source connector. */
-@media (prefers-reduced-motion: no-preference) {
-  .hero-flow {
-    background: linear-gradient(90deg, #b7c8be 0%, #438369 50%, #b7c8be 100%);
-    background-size: 200% 100%;
-    animation: hero-flow 2.4s linear infinite;
-  }
+/* Landing: one-off entrances and path drawing. Reduced motion shows final states. */
+@keyframes ff-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
 }
-@keyframes hero-flow {
-  from { background-position: 100% 0; }
-  to { background-position: -100% 0; }
+@keyframes ff-draw {
+  from { stroke-dashoffset: var(--ff-len, 400); }
+  to { stroke-dashoffset: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ff-in { animation: ff-in 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .ff-draw { stroke-dasharray: var(--ff-len, 400); animation: ff-draw 900ms cubic-bezier(0.4, 0, 0.2, 1) both; }
 }

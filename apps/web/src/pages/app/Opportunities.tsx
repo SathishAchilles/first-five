@@ -1,4 +1,4 @@
-import type { OpportunityDto, OpportunityRatingValue, OpportunityStatusValue, ProjectDetail } from "@firstfive/shared";
+import { ACTION_LABELS, type OpportunityDto, type OpportunityRatingValue, type OpportunityStatusValue, type ProjectDetail } from "@firstfive/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { ChevronDown, FlaskConical, Lightbulb, Plus } from "lucide-react";
@@ -13,6 +13,14 @@ const RATINGS: OpportunityRatingValue[] = ["low", "medium", "high"];
 const STATUS_LABEL: Record<OpportunityStatusValue, string> = { open: "Open", planned: "Planned", testing: "Testing", fixed: "Fixed", dismissed: "Dismissed" };
 const EVIDENCE_LABEL = { supported: "Strong evidence", limited: "Some evidence", inconclusive: "Weak evidence" } as const;
 const OUTCOME_TONE = { positive: "success", negative: "danger", inconclusive: "neutral" } as const;
+type Action = OpportunityDto["action"];
+const ACTIONS = Object.keys(ACTION_LABELS) as Action[];
+/** The honest next step for findings that aren't a page change. First Five doesn't act on these for you. */
+const NEXT_STEP: Record<Exclude<Action, "improve_page">, string> = {
+  review_ads: "Next step: compare the ad's message with the product page and update the ad in your ad account. First Five doesn't change your ads.",
+  review_offer: "Next step: decide whether to change the price, size or delivery terms. That's a business decision, so First Five doesn't design a page test for it.",
+  keep_investigating: "Next step: ask more shoppers in your next shopper journey before changing anything.",
+};
 
 export function OpportunitiesTab({ project }: { project: ProjectDetail }) {
   const qc = useQueryClient();
@@ -21,7 +29,7 @@ export function OpportunitiesTab({ project }: { project: ProjectDetail }) {
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const update = useMutation({
-    mutationFn: ({ id, body }: { id: string; body: Partial<Pick<OpportunityDto, "impact" | "effort" | "status">> }) => patch<OpportunityDto>(`/api/opportunities/${id}`, body),
+    mutationFn: ({ id, body }: { id: string; body: Partial<Pick<OpportunityDto, "impact" | "effort" | "status" | "action">> }) => patch<OpportunityDto>(`/api/opportunities/${id}`, body),
     onSuccess: () => qc.invalidateQueries({ queryKey: key }),
   });
   const listRef = useFlip(q.data?.opportunities.map((o) => o.id).join(",") ?? "");
@@ -36,7 +44,7 @@ export function OpportunitiesTab({ project }: { project: ProjectDetail }) {
       <Card>
         <CardHeader
           title="What to fix first"
-          description="Ranked by how many sessions are affected, the likely impact on buying, how much effort it takes and how strong the evidence is. First Five doesn't estimate revenue for these."
+          description="Ranked by how many shopper sessions are affected, the likely impact on buying, how much effort it takes and how strong the evidence is. Not every problem needs a website change: each one has a recommended action you can change."
           action={
             <Button variant="secondary" size="sm" icon={Plus} onClick={() => setAdding((a) => !a)} aria-expanded={adding}>
               Add your own
@@ -70,6 +78,7 @@ export function OpportunitiesTab({ project }: { project: ProjectDetail }) {
                         <h3 className="font-semibold text-ink">{o.title}</h3>
                         <Pill tone={o.status === "fixed" ? "success" : o.status === "testing" ? "accent" : "neutral"}>{STATUS_LABEL[o.status]}</Pill>
                         {o.ownerAdded && <Pill>Added by you</Pill>}
+                        <Pill tone={o.action === "improve_page" ? "accent" : "info"}>{ACTION_LABELS[o.action].action}</Pill>
                       </div>
                       <p className="mt-0.5 text-sm text-ink-muted">{o.problem}</p>
                       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
@@ -96,7 +105,14 @@ export function OpportunitiesTab({ project }: { project: ProjectDetail }) {
                       </button>
                     </div>
                   </div>
-                  {expanded && <Details o={o} projectId={project.id} onStatus={(status) => update.mutate({ id: o.id, body: { status } })} />}
+                  {expanded && (
+                    <Details
+                      o={o}
+                      projectId={project.id}
+                      onStatus={(status) => update.mutate({ id: o.id, body: { status } })}
+                      onAction={(action) => update.mutate({ id: o.id, body: { action } })}
+                    />
+                  )}
                 </li>
               );
             })}
@@ -126,14 +142,37 @@ function RatingSelect({ label, value, onChange }: { label: string; value: Opport
   );
 }
 
-function Details({ o, projectId, onStatus }: { o: OpportunityDto; projectId: string; onStatus: (s: OpportunityStatusValue) => void }) {
+function Details({ o, projectId, onStatus, onAction }: { o: OpportunityDto; projectId: string; onStatus: (s: OpportunityStatusValue) => void; onAction: (a: Action) => void }) {
   const p = o.priority;
+  const label = ACTION_LABELS[o.action];
   return (
     <div id={`opp-${o.id}`} className="space-y-4 border-t border-line bg-ivory px-5 py-4 text-sm sm:px-6">
       <div>
+        <h4 className="font-semibold text-ink">Recommended action</h4>
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <label className="inline-flex items-center gap-2 text-ink-soft">
+            <span className="sr-only">Recommended action</span>
+            <select
+              aria-label="Recommended action"
+              className="rounded-md border border-line bg-surface px-1.5 py-1 text-sm font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              value={o.action}
+              onChange={(e) => onAction(e.target.value as Action)}
+            >
+              {ACTIONS.map((a) => (
+                <option key={a} value={a}>
+                  {ACTION_LABELS[a].action}
+                </option>
+              ))}
+            </select>
+          </label>
+          <span className="text-ink-muted">{label.finding}</span>
+        </div>
+        <p className="mt-1 text-ink-soft">{label.detail}</p>
+      </div>
+      <div>
         <h4 className="font-semibold text-ink">How the priority is worked out</h4>
         <p className="mt-1 text-ink-soft">
-          Reach {p.reachPct}% ({o.affectedCount} of {o.totalSessions} sessions) × impact {p.impactWeight} × evidence {p.evidenceWeight} ÷ effort {p.effortWeight} ={" "}
+          Reach {p.reachPct}% ({o.affectedCount} of {o.totalSessions} sessions in the evidence) × impact {p.impactWeight} × evidence {p.evidenceWeight} ÷ effort {p.effortWeight} ={" "}
           <span className="font-semibold text-ink">{p.score}</span>
         </p>
         <p className="mt-1 text-ink-muted">Impact and effort start as suggestions. Change them if you know better and the list re-ranks.</p>
@@ -191,9 +230,13 @@ function Details({ o, projectId, onStatus }: { o: OpportunityDto; projectId: str
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <LinkButton to={`/app/websites/${projectId}/experiments/new?opportunity=${o.id}`} icon={FlaskConical} size="sm">
-          Design an experiment
-        </LinkButton>
+        {o.action === "improve_page" ? (
+          <LinkButton to={`/app/websites/${projectId}/experiments/new?opportunity=${o.id}`} icon={FlaskConical} size="sm">
+            Design an experiment
+          </LinkButton>
+        ) : (
+          <p className="w-full text-ink-soft">{NEXT_STEP[o.action]}</p>
+        )}
         <label className="inline-flex items-center gap-2 text-ink-soft">
           Status
           <select

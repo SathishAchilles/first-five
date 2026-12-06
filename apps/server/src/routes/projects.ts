@@ -1,6 +1,7 @@
 import * as experiments from "../services/experiments";
 import * as opportunities from "../services/opportunities";
 import * as acquisition from "../services/acquisition";
+import { listFeedback } from "../services/feedback";
 import type { FastifyInstance } from "fastify";
 import { AddOriginSchema, CreateProjectSchema } from "@firstfive/shared";
 import { z } from "zod";
@@ -83,6 +84,8 @@ export async function projectRoutes(app: FastifyInstance, ctx: AppContext) {
     const { csv } = z.object({ csv: z.string().min(1).max(1_000_000) }).parse(req.body);
     return acquisition.importChannelPerformance(ctx, userId(req), id, csv);
   });
+
+  app.get("/api/projects/:id/feedback", async (req) => listFeedback(ctx, userId(req), IdParam.parse(req.params).id));
 
   app.get("/api/projects/:id/opportunities", async (req) => ({
     opportunities: await opportunities.listOpportunities(ctx, userId(req), IdParam.parse(req.params).id),

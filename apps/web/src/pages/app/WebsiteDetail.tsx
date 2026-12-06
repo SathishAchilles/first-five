@@ -2,10 +2,12 @@ import { INTEGRATION_STATUS_HELP, type ConnectionCheck, type DiscoveryResponse, 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ExternalLink, FileSearch, MousePointerClick, Plus, RefreshCw, Smartphone, Trash2 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, Route, Routes, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useNavigate, useParams } from "react-router-dom";
 import { AcquisitionTab } from "./Acquisition";
 import { OpportunitiesTab } from "./Opportunities";
 import { ExperimentsTab } from "./Experiments";
+import { CustomerFeedbackTab } from "./CustomerFeedback";
+import { OverviewTab } from "./Overview";
 import { IntegrationBadge, StudyBadge } from "../../components/status";
 import {
   Alert,
@@ -37,7 +39,7 @@ export function WebsiteDetailPage() {
   return (
     <>
       <PageHeader
-        eyebrow={<Link to="/app/websites" className="hover:text-ink">← Stores & apps</Link>}
+        eyebrow={<Link to="/app/websites" className="hover:text-ink">← Stores</Link>}
         title={p.name}
         description={
           <span className="inline-flex flex-wrap items-center gap-2">
@@ -64,24 +66,33 @@ export function WebsiteDetailPage() {
       <div className="mb-6">
         <Tabs
           tabs={[
-            { to: `/app/websites/${p.id}`, label: "Connect", end: true },
-            { to: `/app/websites/${p.id}/journey`, label: "Journey" },
-            { to: `/app/websites/${p.id}/tests`, label: "Tests", count: p.studyCount },
+            { to: `/app/websites/${p.id}/overview`, label: "Overview" },
             { to: `/app/websites/${p.id}/acquisition`, label: "Acquisition" },
+            { to: `/app/websites/${p.id}/tests`, label: "Shopper journeys", count: p.studyCount },
+            { to: `/app/websites/${p.id}/feedback`, label: "Customer feedback" },
             { to: `/app/websites/${p.id}/opportunities`, label: "Opportunities" },
             { to: `/app/websites/${p.id}/experiments`, label: "Experiments" },
-            { to: `/app/websites/${p.id}/settings`, label: "Settings" },
+            // The sample store is fictional: there is nothing to install or configure.
+            ...(p.isSample
+              ? []
+              : [
+                  { to: `/app/websites/${p.id}`, label: "Connect", end: true },
+                  { to: `/app/websites/${p.id}/journey`, label: "Setup walkthrough" },
+                  { to: `/app/websites/${p.id}/settings`, label: "Settings" },
+                ]),
           ]}
         />
       </div>
       <Routes>
-        <Route index element={<InstallTab project={p} />} />
-        <Route path="journey" element={<JourneyTab project={p} />} />
+        <Route index element={p.isSample ? <Navigate to="overview" replace /> : <InstallTab project={p} />} />
+        <Route path="overview" element={<OverviewTab project={p} />} />
+        <Route path="journey" element={p.isSample ? <Navigate to="../overview" replace /> : <JourneyTab project={p} />} />
         <Route path="tests" element={<WebsiteTestsTab project={p} />} />
         <Route path="acquisition" element={<AcquisitionTab project={p} />} />
+        <Route path="feedback" element={<CustomerFeedbackTab project={p} />} />
         <Route path="opportunities" element={<OpportunitiesTab project={p} />} />
         <Route path="experiments/*" element={<ExperimentsTab project={p} />} />
-        <Route path="settings" element={<WebsiteSettingsTab project={p} />} />
+        <Route path="settings" element={p.isSample ? <Navigate to="../overview" replace /> : <WebsiteSettingsTab project={p} />} />
       </Routes>
     </>
   );
@@ -325,8 +336,8 @@ function WebsiteTestsTab({ project: p }: { project: ProjectDetail }) {
       <Card>
         <EmptyState
           icon={Plus}
-          title="What would you like to test first?"
-          description="Choose one important task, like signing up or checking out."
+          title="No shopper journeys yet"
+          description="Choose one important task, like finding a product and buying it, and invite shoppers to try it."
           action={<LinkButton to={`/app/tests/new?website=${p.id}`}>Set up a test</LinkButton>}
         />
       </Card>
@@ -340,7 +351,7 @@ function WebsiteTestsTab({ project: p }: { project: ProjectDetail }) {
             <Link to={`/app/tests/${s.id}`} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-none sm:px-6">
               <span className="font-medium">{s.name}</span>
               <span className="flex items-center gap-3 text-sm text-ink-muted">
-                {s.participantCount} of {s.participantLimit} participants
+                {s.participantCount} of {s.participantLimit} shoppers
                 <StudyBadge status={s.status} />
               </span>
             </Link>
@@ -431,18 +442,18 @@ function WebsiteSettingsTab({ project: p }: { project: ProjectDetail }) {
         </Card>
       )}
       <Card className="p-5 sm:p-6">
-        <h2 className="font-semibold">Delete this website</h2>
-        <p className="mt-1 text-sm text-ink-muted">Deletes the website, its tests, participant results and reports. This can't be undone.</p>
+        <h2 className="font-semibold">Delete this store</h2>
+        <p className="mt-1 text-sm text-ink-muted">Deletes the store, its shopper journeys, feedback and reports. This can't be undone.</p>
         <Button
           variant="danger"
           className="mt-4"
           icon={Trash2}
           loading={destroy.isPending}
           onClick={() => {
-            if (window.confirm(`Delete ${p.name} and all of its tests and results? This can't be undone.`)) destroy.mutate();
+            if (window.confirm(`Delete ${p.name} and all of its journeys and results? This can't be undone.`)) destroy.mutate();
           }}
         >
-          Delete website
+          Delete store
         </Button>
         {destroy.error && <p className="mt-2 text-sm text-danger">{errorMessage(destroy.error)}</p>}
       </Card>

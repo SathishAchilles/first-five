@@ -19,7 +19,7 @@ export async function signUp(page: Page, opts: { code?: string | false; next?: s
 }
 
 export async function createWebsite(page: Page, name = "Acme Notes", url = "https://acme-e2e.example.com") {
-  await page.getByRole("link", { name: "Connect a website" }).first().click();
+  await page.getByRole("link", { name: /Connect a (website|store)/ }).first().click();
   await page.getByLabel("Website name").fill(name);
   await page.getByLabel("Website address").fill(url);
   await page.getByRole("button", { name: "Continue" }).click();

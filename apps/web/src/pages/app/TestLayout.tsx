@@ -40,7 +40,7 @@ export function TestLayout() {
     <>
       <div className="mb-6">
         <Link to="/app/tests" className="text-sm text-ink-muted hover:text-ink">
-          ← Tests
+          ← Shopper journeys
         </Link>
         <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
@@ -51,7 +51,7 @@ export function TestLayout() {
             </div>
             <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">
               <div className="flex gap-1.5">
-                <dt className="text-ink-muted">Website</dt>
+                <dt className="text-ink-muted">Store</dt>
                 <dd className="font-medium">{s.projectName}</dd>
                 <dd className="text-ink-muted">({hostOf(s.websiteUrl)})</dd>
               </div>
@@ -112,7 +112,7 @@ export function TestLayout() {
         <Tabs
           tabs={[
             { to: `/app/tests/${s.id}`, label: "Overview", end: true },
-            { to: `/app/tests/${s.id}/participants`, label: "Participants", count: s.participantCount },
+            { to: `/app/tests/${s.id}/participants`, label: "Sessions", count: s.participantCount },
             { to: `/app/tests/${s.id}/findings`, label: "Findings" },
           ]}
         />

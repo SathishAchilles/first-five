@@ -210,7 +210,7 @@ export async function getAcquisition(ctx: AppContext, userId: string, projectId:
   const minDate = span._min.date;
   const maxDate = span._max.date;
   return {
-    project: { id: project.id, name: project.name, isSample: project.isSample, currency: "INR" },
+    project: { id: project.id, name: project.name, isSample: project.isSample, currency: project.isSample ? "USD" : "INR" },
     period: {
       from: minDate?.toISOString().slice(0, 10) ?? null,
       to: maxDate?.toISOString().slice(0, 10) ?? null,

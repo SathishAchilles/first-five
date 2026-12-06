@@ -2,7 +2,7 @@ import { parseResultCsv } from "@firstfive/shared";
 import type { ExperimentDto, ExperimentMetric, ExperimentResultDto, OpportunityDto, ProjectDetail } from "@firstfive/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, CheckCircle2, ClipboardList, FlaskConical } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type FormEvent } from "react";
 import { Link, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { SampleDataNote } from "../../components/demo";
 import { ProductPageMock } from "../../components/storefront";
@@ -25,7 +25,28 @@ const OUTCOME: Record<"positive" | "negative" | "inconclusive", { label: string;
 };
 const STATUS_LABEL = { draft: "Draft", approved: "Approved", running: "Running", completed: "Completed" } as const;
 const DECISION_LABEL = { ship: "Ship it", do_not_ship: "Don't ship", retest: "Test again" } as const;
-const SOURCE_LABEL = { ux_director: "Drafted by the UX Director", template: "Template", owner: "Written by you", demo: "Sample draft" } as const;
+const SOURCE_LABEL = { ux_director: "Drafted by First Five", template: "Template", owner: "Written by you", demo: "Sample draft" } as const;
+
+/** What First Five recommends from the primary result so far. The owner still makes the call. */
+export const RECOMMENDATION: Record<"positive" | "negative" | "inconclusive", string> = {
+  inconclusive: "Keep testing. The gap could still be chance.",
+  positive: "Ship it. The lift held with enough shoppers.",
+  negative: "Don't ship. Purchases went down.",
+};
+
+export function RecommendationNote({ e }: { e: Pick<ExperimentDto, "outcome" | "status" | "decision"> }) {
+  if (!e.outcome) return null;
+  return (
+    <div className="rounded-lg border border-line bg-ivory px-3 py-2 text-sm">
+      <div className="font-semibold text-ink">First Five recommends: {RECOMMENDATION[e.outcome]}</div>
+      <div className="mt-0.5 text-ink-muted">
+        {e.status === "completed" && e.decision
+          ? `You decided: ${DECISION_LABEL[e.decision]}.`
+          : "You decide. Nothing changes on your store until you approve it."}
+      </div>
+    </div>
+  );
+}
 
 export function ExperimentsTab({ project }: { project: ProjectDetail }) {
   return (
@@ -182,6 +203,14 @@ function ExperimentDetail({ project }: { project: ProjectDetail }) {
       {e.handoff && e.status !== "completed" && <Handoff e={e} onStarted={refresh} />}
       {(e.status === "approved" || e.status === "running") && <ResultsForm e={e} onSaved={refresh} />}
       <Results e={e} />
+      {e.outcome && (
+        <Card>
+          <CardHeader title="Recommendation" />
+          <div className="px-5 py-4 sm:px-6">
+            <RecommendationNote e={e} />
+          </div>
+        </Card>
+      )}
       {e.status === "running" && e.outcome && <CompleteForm e={e} onSaved={refresh} />}
       {e.status === "completed" && (
         <Card className="px-5 py-4 sm:px-6">
@@ -194,12 +223,20 @@ function ExperimentDetail({ project }: { project: ProjectDetail }) {
   );
 }
 
-/** The outlined block shown in the improved sample product page for this experiment. */
-function improvementFor(e: ExperimentDto): { title: string; body: string } | undefined {
+type MockVariant = ComponentProps<typeof ProductPageMock>["variant"];
+
+/** Which version of the sample product page shows this experiment's change. */
+function mockVariantFor(e: ExperimentDto): string {
   const text = `${e.name} ${e.changeDescription}`.toLowerCase();
-  if (/skin/.test(text)) return undefined;
-  if (/deliver|shipping/.test(text)) return { title: "Delivery ₹79, free above ₹999", body: "Shown under the price, before checkout." };
-  return { title: "The change", body: e.changeDescription || e.variants.find((v) => v.key !== "original")?.description || e.name };
+  if (/ingredient|fragrance/.test(text)) return "ingredients";
+  if (/deliver|shipping/.test(text)) return "delivery";
+  if (/pop-up|popup|discount|save|later|brows/.test(text)) return "browsing";
+  return "ingredients";
+}
+
+/** The outlined block shown in the changed sample product page for this experiment. */
+function improvementFor(e: ExperimentDto): { title: string; body: string } {
+  return { title: e.variants.find((v) => v.key !== "original")?.name ?? "The change", body: e.changeDescription || e.variants.find((v) => v.key !== "original")?.description || e.name };
 }
 
 function VariantsPreview({ e, project }: { e: ExperimentDto; project: ProjectDetail }) {
@@ -212,9 +249,9 @@ function VariantsPreview({ e, project }: { e: ExperimentDto; project: ProjectDet
       </figure>
       <figure>
         <figcaption className="mb-2 text-sm font-medium text-ink">With the change (outlined)</figcaption>
-        <ProductPageMock variant="improved" highlight improvement={improvementFor(e)} />
+        <ProductPageMock variant={mockVariantFor(e) as MockVariant} highlight improvement={improvementFor(e)} />
       </figure>
-      <p className="text-sm text-ink-muted sm:col-span-2">Preview of the sample store. {e.changeDescription}</p>
+      <p className="text-sm text-ink-muted sm:col-span-2">Proposed change on the sample store. {e.changeDescription}</p>
     </div>
   );
 }
@@ -222,7 +259,10 @@ function VariantsPreview({ e, project }: { e: ExperimentDto; project: ProjectDet
 export function DesignSummary({ e, project }: { e: ExperimentDto; project: ProjectDetail }) {
   return (
     <Card>
-      <CardHeader title="The plan" description={e.approvedAt ? `Approved${e.approvedBy ? ` by ${e.approvedBy}` : ""} on ${formatDate(e.approvedAt)}. The plan is locked.` : undefined} />
+      <CardHeader
+        title="The plan"
+        description={e.approvedAt ? `Approved by the store owner${e.approvedBy && !e.isSample ? ` (${e.approvedBy})` : ""} on ${formatDate(e.approvedAt)}. The plan is locked.` : "Waiting for the store owner's approval."}
+      />
       <div className="space-y-4 px-5 py-4 text-sm sm:px-6">
         <div>
           <div className="text-ink-muted">Hypothesis · {SOURCE_LABEL[e.hypothesisSource]}</div>
@@ -289,7 +329,7 @@ export function DesignForm({ e, project, onSaved, onDeleted }: { e: ExperimentDt
   };
   return (
     <Card>
-      <CardHeader title="Design the experiment" description="Everything here is editable until you approve it." />
+      <CardHeader title="Design the experiment" description="Everything here is editable until you approve it. Nothing runs on your store before you do." />
       <form onSubmit={submit} className="space-y-4 px-5 py-4 sm:px-6">
         <Field label="Name" error={errs.name}>
           {(p) => <Input {...p} value={name} onChange={(ev) => setName(ev.target.value)} required />}

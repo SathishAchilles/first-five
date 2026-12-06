@@ -115,7 +115,7 @@ export function describeEvent(e: {
   customName?: string | null;
   details?: EventDetails | null;
   prompt?: { trigger: string; stepLabel: string | null; suppressedReason?: string | null } | null;
-}) {
+}, question = "the in-task question") {
   const asked = e.prompt ? ` · ${PROMPT_TRIGGER_LABELS[e.prompt.trigger] ?? e.prompt.trigger}` : "";
   switch (e.name) {
     case "ff_page_viewed":
@@ -133,7 +133,7 @@ export function describeEvent(e: {
     case "ff_activity":
       return "Active on page";
     case "ff_prompt_shown":
-      return `Asked “What were you expecting here?”${e.pagePath ? ` on ${e.pagePath}` : ""}${asked}`;
+      return question === "the in-task question" ? `Asked the in-task question${e.pagePath ? ` on ${e.pagePath}` : ""}${asked}` : `Asked “${question}”${e.pagePath ? ` on ${e.pagePath}` : ""}${asked}`;
     case "ff_prompt_answered":
       return `Answered the in-task question${e.pagePath ? ` on ${e.pagePath}` : ""}`;
     case "ff_prompt_dismissed":

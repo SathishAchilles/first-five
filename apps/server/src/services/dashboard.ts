@@ -6,7 +6,7 @@ import { providerStatus } from "../integrations/registry";
 import { scheduleOutboxDispatch } from "./maintenance";
 import { computeStudyMetrics } from "./metrics";
 import { readAnalyticsSnapshot, refreshInBackground } from "./posthog-metrics";
-import { inTaskAnswers, intendedSteps } from "./prompts";
+import { inTaskAnswers, inTaskQuestionFor, intendedSteps } from "./prompts";
 import { listReportsForStudy } from "./reports";
 import { reconcileExpired } from "./sessions";
 import { getOwnedStudy, getStudyDetail } from "./studies";
@@ -154,7 +154,7 @@ export async function getSessionDetail(ctx: AppContext, userId: string, sessionI
   const version = await ctx.db.studyVersion.findUniqueOrThrow({ where: { id: fresh.studyVersionId } });
   const stepLabels = intendedSteps(version).map((st) => st.label);
   const a = analyzeTimeline(fresh.events, { startedAt: fresh.startedAt, verifiedGoalEventId: fresh.verifiedGoalEventId, stepLabels });
-  const study = await ctx.db.study.findUniqueOrThrow({ where: { id: fresh.studyId }, select: { project: { select: { platform: true } } } });
+  const study = await ctx.db.study.findUniqueOrThrow({ where: { id: fresh.studyId }, select: { project: { select: { platform: true, isSample: true } } } });
   return {
     ...toListItem(fresh),
     studyId: fresh.studyId,
@@ -163,6 +163,7 @@ export async function getSessionDetail(ctx: AppContext, userId: string, sessionI
     goalVerifiedAt: fresh.goalVerifiedAt?.toISOString() ?? null,
     timeline: a.timeline,
     feedback: feedbackFor(fresh, fresh.questions),
+    inTaskQuestion: inTaskQuestionFor(study.project),
     inTaskAnswers: inTaskAnswers(fresh.events).map((e) => ({
       eventId: e.eventId,
       at: e.clientTimestamp.toISOString(),

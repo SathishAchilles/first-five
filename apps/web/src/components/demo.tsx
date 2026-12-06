@@ -6,7 +6,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { errorMessage, post } from "../lib/api";
 import { useAuth } from "../lib/auth";
 
-/** Inline label for any screen showing the Skin & Co. sample store. */
+/** Inline label for any screen showing the VELORA sample store. */
 export function SampleDataNote({ simulated = false }: { simulated?: boolean }) {
   const { me } = useAuth();
   const { pathname } = useLocation();
@@ -32,14 +32,13 @@ export function DemoBanner() {
       setConfirming(false);
       setDone(true);
       qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
-      navigate("/app/websites");
+      navigate("/app");
     },
   });
   return (
-    <div className="border-b border-sage bg-ivory" role="region" aria-label="Demo store">
+    <div className="border-b border-sage bg-ivory" role="region" aria-label="Sample store">
       <div className="mx-auto flex max-w-content flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 text-sm sm:px-6">
         <span className="inline-flex items-center gap-2 font-medium text-forest">
-          <span className="rounded-full bg-amber-soft px-2 py-0.5 text-xs font-semibold text-amber-ink">Demo</span>
           {SAMPLE_DATA_LABEL}
         </span>
         <span className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -59,8 +58,8 @@ export function DemoBanner() {
               Reset demo
             </button>
           )}
-          <Link to="/tour" className="rounded-md px-2 py-1 font-medium text-forest hover:bg-sage-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-            Guided tour
+          <Link to="/judge" className="rounded-md px-2 py-1 font-medium text-forest hover:bg-sage-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+            Guided walkthrough
           </Link>
           <Link to="/login" className="rounded-md px-2 py-1 font-medium text-forest hover:bg-sage-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
             Builder sign in

@@ -336,6 +336,32 @@ export interface SessionDetail extends SessionListItem {
   timeline: TimelineEvent[];
   feedback: FeedbackAnswerDto[];
   inTaskAnswers: InTaskAnswerDto[];
+  /** The question shown on the in-task card for this session's store. */
+  inTaskQuestion: string;
+}
+
+/** One thing a shopper told us: an answer on the in-task card or after the task. */
+export interface CustomerFeedbackItem {
+  id: string;
+  kind: "in_task" | "after_task";
+  question: string;
+  answer: string;
+  at: string;
+  sessionId: string;
+  studyId: string;
+  studyName: string;
+  participantLabel: string;
+  sessionStatus: SessionStatus;
+  /** Acquisition channel label, e.g. "Google search"; null when unknown. */
+  channel: string | null;
+  /** Intended step or page where an in-task answer was given. */
+  step: string | null;
+}
+
+export interface CustomerFeedbackResponse {
+  project: { id: string; name: string; isSample: boolean };
+  inTaskQuestion: string;
+  items: CustomerFeedbackItem[];
 }
 
 export interface FindingDto {

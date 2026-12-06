@@ -28,14 +28,14 @@ export function TestFindingsPage() {
   return (
     <div className="space-y-6">
       <Card>
-        <CardHeader title="Analyze results" description="Get evidence-linked findings from the UX Director, or write your own." />
+        <CardHeader title="Analyze results" description="Get evidence-linked findings from First Five, or write your own." />
         <div className="grid gap-4 p-5 sm:grid-cols-2 sm:p-6">
           <div className="rounded-lg border border-line p-4">
             <div className="flex items-center gap-2 font-medium">
-              <Sparkles className="h-4 w-4 text-accent" aria-hidden /> UX Director
+              <Sparkles className="h-4 w-4 text-accent" aria-hidden /> First Five analysis
             </div>
             <p className="mt-1 text-sm text-ink-muted">
-              The UX Director (First Five) analyzes each finished attempt, then scores every finding and recommendation. Anything below the confidence bar is left out; you publish when you're ready.
+              First Five analyzes each finished attempt, then scores every finding and recommendation. Anything below the confidence bar is left out; you publish when you're ready.
             </p>
             <Button className="mt-3" variant="secondary" loading={analyze.isPending} onClick={() => analyze.mutate()}>
               Run analysis

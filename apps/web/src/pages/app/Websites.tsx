@@ -14,11 +14,15 @@ function nextAction(p: ProjectSummary): { label: string; to: string } {
     case "setup_not_started":
     case "awaiting_connection":
     case "connection_issue":
-      return { label: "Connect your website", to: `/app/websites/${p.id}` };
+      return { label: "Connect your store", to: `/app/websites/${p.id}` };
     case "verification_needed":
       return { label: "Show us the journey", to: `/app/websites/${p.id}/journey` };
     case "connected":
-      return p.studyCount === 0 ? { label: "Set up your first test", to: `/app/tests/new?website=${p.id}` } : { label: "View tests", to: `/app/websites/${p.id}/tests` };
+      return p.isSample
+        ? { label: "Open the overview", to: `/app/websites/${p.id}/overview` }
+        : p.studyCount === 0
+          ? { label: "Set up your first shopper journey", to: `/app/tests/new?website=${p.id}` }
+          : { label: "View shopper journeys", to: `/app/websites/${p.id}/tests` };
   }
 }
 
@@ -58,7 +62,7 @@ export function WebsitesPage() {
             description="Connect the product you want to test. You'll choose a specific feature or user journey afterward."
             action={
               <LinkButton to="/app/websites/new" size="lg" icon={Plus}>
-                Connect a website
+                Connect a store
               </LinkButton>
             }
           />
@@ -71,16 +75,16 @@ export function WebsitesPage() {
     <>
       {notices}
       <PageHeader
-        title="Stores & apps"
-        description="The online stores and apps you're improving with First Five."
+        title="Stores"
+        description="The online stores you're improving with First Five."
         action={
-          atLimit ? (
+          me?.user.isGuest ? undefined : atLimit ? (
             <Link to="/access" className="text-sm font-medium text-accent hover:underline">
-              Need another website? Get another study
+              Need another store? Get another study
             </Link>
           ) : (
             <LinkButton to="/app/websites/new" icon={Plus}>
-              Connect a website
+              Connect a store
             </LinkButton>
           )
         }
@@ -101,7 +105,7 @@ export function WebsitesPage() {
               </div>
               <dl className="mt-5 grid grid-cols-2 gap-4 text-sm">
                 <div>
-                  <dt className="text-ink-muted">Tests</dt>
+                  <dt className="text-ink-muted">Shopper journeys</dt>
                   <dd className="mt-0.5 font-medium">{p.studyCount}</dd>
                 </div>
                 <div>

@@ -202,7 +202,7 @@ function Dashboard({ d }: { d: DashboardResponse }) {
               <div>
                 <div className="font-medium">AI findings aren't available yet.</div>
                 <p className="mt-1 text-sm leading-relaxed text-ink-muted">
-                  Behavioral metrics will appear as participants complete your test. AI research findings become available when the UX Director is connected.
+                  Behavioral metrics will appear as participants complete your test. AI research findings become available when AI analysis is connected.
                 </p>
                 <Link to="findings" className="mt-2 inline-block text-sm font-medium text-accent hover:underline">
                   Write your own findings
@@ -212,7 +212,7 @@ function Dashboard({ d }: { d: DashboardResponse }) {
           )}
           {d.insights.uxDirectorStatus !== "verified" && d.insights.latestReport && (
             <p className="mt-3 text-xs text-ink-muted">
-              <Pill>UX Director (First Five) not connected</Pill>
+              <Pill>AI analysis not connected</Pill>
             </p>
           )}
         </Card>

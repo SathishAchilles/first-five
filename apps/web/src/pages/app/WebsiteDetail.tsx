@@ -37,7 +37,7 @@ export function WebsiteDetailPage() {
   return (
     <>
       <PageHeader
-        eyebrow={<Link to="/app/websites" className="hover:text-ink">← Websites & apps</Link>}
+        eyebrow={<Link to="/app/websites" className="hover:text-ink">← Stores & apps</Link>}
         title={p.name}
         description={
           <span className="inline-flex flex-wrap items-center gap-2">
@@ -54,7 +54,7 @@ export function WebsiteDetailPage() {
           </span>
         }
         action={
-          p.integrationStatus === "connected" ? (
+          p.integrationStatus === "connected" && !p.isSample ? (
             <LinkButton to={`/app/tests/new?website=${p.id}`} icon={Plus}>
               Set up a test
             </LinkButton>

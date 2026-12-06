@@ -1,8 +1,9 @@
 import clsx from "clsx";
-import { FlaskConical, Globe, LogOut, Menu, NotebookText, Settings, ShieldCheck, X } from "lucide-react";
+import { BarChart3, FlaskConical, Globe, Lightbulb, LogOut, Menu, NotebookText, Settings, ShieldCheck, Users, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/auth";
+import { DemoBanner } from "./demo";
 import { track } from "../lib/track";
 import { buttonClass } from "./ui";
 
@@ -153,9 +154,12 @@ export function MarketingLayout({ children }: { children?: ReactNode }) {
 // ───────────────────────────── App shell ─────────────────────────────
 
 const NAV = [
-  { to: "/app/websites", label: "Websites & apps", icon: Globe },
-  { to: "/app/tests", label: "Tests", icon: FlaskConical },
+  { to: "/app/websites", label: "Stores & apps", icon: Globe },
+  { to: "/app/acquisition", label: "Acquisition", icon: BarChart3 },
+  { to: "/app/tests", label: "Studies", icon: Users },
   { to: "/app/reports", label: "Reports", icon: NotebookText },
+  { to: "/app/opportunities", label: "Opportunities", icon: Lightbulb },
+  { to: "/app/experiments", label: "Experiments", icon: FlaskConical },
   { to: "/app/settings", label: "Settings", icon: Settings },
 ];
 
@@ -166,14 +170,15 @@ export function AppLayout() {
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [location.pathname]);
 
-  const links = [...NAV, ...(me?.user.role === "superadmin" ? [{ to: "/app/admin", label: "Superadmin", icon: ShieldCheck }] : [])];
+  const isGuest = Boolean(me?.user.isGuest);
+  const links = [...NAV.filter((l) => !(isGuest && l.to === "/app/settings")), ...(me?.user.role === "superadmin" ? [{ to: "/app/admin", label: "Superadmin", icon: ShieldCheck }] : [])];
   const navItems = links.map((l) => (
     <NavLink
       key={l.to}
       to={l.to}
       className={({ isActive }) =>
         clsx(
-          "flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+          "flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
           isActive ? "bg-accent-soft text-accent-ink" : "text-ink-soft hover:bg-slate-100 hover:text-ink",
         )
       }
@@ -185,27 +190,30 @@ export function AppLayout() {
 
   const signOut = async () => {
     await logout();
-    navigate("/login");
+    navigate(isGuest ? "/" : "/login");
   };
 
   return (
     <div className="min-h-screen bg-canvas">
+      {isGuest && <DemoBanner />}
       <header className="sticky top-0 z-30 border-b border-line bg-surface">
         <div className="mx-auto flex h-14 max-w-content items-center gap-6 px-4 sm:px-6">
           <Logo to="/app" />
-          <nav className="hidden items-center gap-1 md:flex" aria-label="App">
+          <nav className="hidden items-center gap-0.5 lg:flex" aria-label="App">
             {navItems}
           </nav>
-          <div className="ml-auto hidden items-center gap-3 md:flex">
-            <span className="max-w-[14rem] truncate text-sm text-ink-muted" title={me?.user.email}>
-              {me?.user.name || me?.user.email}
-            </span>
+          <div className="ml-auto hidden items-center gap-3 lg:flex">
+            {!isGuest && (
+              <span className="max-w-[14rem] truncate text-sm text-ink-muted" title={me?.user.email}>
+                {me?.user.name || me?.user.email}
+              </span>
+            )}
             <button onClick={signOut} className={buttonClass("ghost", "sm")}>
-              <LogOut className="h-4 w-4" aria-hidden /> Log out
+              <LogOut className="h-4 w-4" aria-hidden /> {isGuest ? "Exit demo" : "Log out"}
             </button>
           </div>
           <button
-            className="ml-auto rounded-md p-2 text-ink-soft hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:hidden"
+            className="ml-auto rounded-md p-2 text-ink-soft hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent lg:hidden"
             onClick={() => setOpen((o) => !o)}
             aria-expanded={open}
             aria-controls="mobile-nav"
@@ -215,10 +223,10 @@ export function AppLayout() {
           </button>
         </div>
         {open && (
-          <nav id="mobile-nav" className="space-y-1 border-t border-line px-4 py-3 md:hidden" aria-label="App">
+          <nav id="mobile-nav" className="space-y-1 border-t border-line px-4 py-3 lg:hidden" aria-label="App">
             {navItems}
             <button onClick={signOut} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-ink-soft hover:bg-slate-100">
-              <LogOut className="h-4 w-4" aria-hidden /> Log out
+              <LogOut className="h-4 w-4" aria-hidden /> {isGuest ? "Exit demo" : "Log out"}
             </button>
           </nav>
         )}

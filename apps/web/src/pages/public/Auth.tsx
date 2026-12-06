@@ -37,7 +37,7 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
-  if (me) return <Navigate to={safeNext(params.get("next"))} replace />;
+  if (me && !me.user.isGuest) return <Navigate to={safeNext(params.get("next"))} replace />;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -97,7 +97,7 @@ export function SignupPage() {
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
-  if (me) return <Navigate to={safeNext(params.get("next"), me.entitlement.status === "active" ? "/app" : "/access")} replace />;
+  if (me && !me.user.isGuest) return <Navigate to={safeNext(params.get("next"), me.entitlement.status === "active" ? "/app" : "/access")} replace />;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();

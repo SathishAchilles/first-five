@@ -57,7 +57,8 @@ export function RequireAuth({ children, superadmin = false }: { children: ReactN
   const { me, loading } = useAuth();
   const location = useLocation();
   if (loading) return <FullPageSpinner />;
-  if (!me) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`} replace />;
+  // No account needed: visitors without a session get their own demo store (builders sign in from the footer or the demo banner).
+  if (!me) return <Navigate to={superadmin ? "/login" : `/demo?next=${encodeURIComponent(location.pathname + location.search)}`} replace />;
   if (superadmin && me.user.role !== "superadmin") return <Navigate to="/app" replace />;
   return <>{children}</>;
 }

@@ -24,6 +24,8 @@ import { WebsiteDetailPage } from "./pages/app/WebsiteDetail";
 import { WebsitesPage } from "./pages/app/Websites";
 import { FeedbackPage } from "./pages/participant/Feedback";
 import { StudyWelcomePage } from "./pages/participant/StudyWelcome";
+import { DemoPage } from "./pages/public/Demo";
+import { FirstProjectTab } from "./pages/app/FirstProjectTab";
 import { LandingPage } from "./pages/public/Landing";
 import { LoginPage, SetPasswordPage, SignupPage } from "./pages/public/Auth";
 import { AccessPage, CheckoutPage, PaymentStatusPage, PrivacyPage, RedeemPage, TermsPage, WaitlistPage, WaitlistSuccessPage } from "./pages/public/Funnel";
@@ -60,6 +62,7 @@ export function App() {
       <Route path="/payment/status" element={<PaymentStatusPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/terms" element={<TermsPage />} />
+      <Route path="/demo" element={<DemoPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
       <Route path="/set-password" element={<SetPasswordPage />} />
@@ -93,6 +96,9 @@ export function App() {
         </Route>
         <Route path="reports" element={<ReportsPage />} />
         <Route path="reports/:id" element={<ReportDetailPage />} />
+        <Route path="acquisition" element={<FirstProjectTab tab="acquisition" />} />
+        <Route path="opportunities" element={<FirstProjectTab tab="opportunities" />} />
+        <Route path="experiments" element={<FirstProjectTab tab="experiments" />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route
           path="admin"

@@ -1,3 +1,4 @@
+import { parseResultCsv } from "@firstfive/shared";
 import type { ExperimentDto, ExperimentMetric, ExperimentResultDto, OpportunityDto, ProjectDetail } from "@firstfive/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, CheckCircle2, ClipboardList, FlaskConical } from "lucide-react";
@@ -390,6 +391,8 @@ function ResultsForm({ e, onSaved }: { e: ExperimentDto; onSaved: (e: Experiment
   const [oc, setOc] = useState(String(current?.original?.conversions ?? ""));
   const [vv, setVv] = useState(String(current?.variant?.visitors ?? ""));
   const [vc, setVc] = useState(String(current?.variant?.conversions ?? ""));
+  const [csv, setCsv] = useState("");
+  const [csvError, setCsvError] = useState<string | null>(null);
   const m = useMutation({
     mutationFn: () =>
       post<ExperimentDto>(`/api/experiments/${e.id}/results`, {
@@ -437,6 +440,38 @@ function ResultsForm({ e, onSaved }: { e: ExperimentDto; onSaved: (e: Experiment
             {num(vc, setVc, "Converted")}
           </fieldset>
         </div>
+        <details className="rounded-lg border border-line p-3 text-sm">
+          <summary className="cursor-pointer font-medium text-ink">Or paste a CSV from your testing tool</summary>
+          <p className="mt-2 text-ink-muted">One row per version: version, visitors, conversions. For example: original,12000,216 and variant,12000,276.</p>
+          <textarea
+            aria-label="Results CSV"
+            className="mt-2 min-h-20 w-full rounded-lg border border-line bg-surface px-3 py-2 font-mono text-xs text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            value={csv}
+            onChange={(ev) => setCsv(ev.target.value)}
+            placeholder={"version,visitors,conversions\noriginal,12000,216\nvariant,12000,276"}
+          />
+          <Button
+            variant="secondary"
+            size="sm"
+            className="mt-2"
+            onClick={() => {
+              const r = parseResultCsv(csv);
+              if (!r.ok) return setCsvError(r.error);
+              setCsvError(null);
+              setOv(String(r.original.visitors));
+              setOc(String(r.original.conversions));
+              setVv(String(r.variant.visitors));
+              setVc(String(r.variant.conversions));
+            }}
+          >
+            Fill in from CSV
+          </Button>
+          {csvError && (
+            <p className="mt-2 text-danger" role="alert">
+              {csvError}
+            </p>
+          )}
+        </details>
         {m.error && <Alert tone="danger">{errorMessage(m.error)}</Alert>}
         <Button type="submit" loading={m.isPending}>
           Save results

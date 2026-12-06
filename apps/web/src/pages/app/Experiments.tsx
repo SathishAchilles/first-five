@@ -210,7 +210,7 @@ function VariantsPreview({ e, project }: { e: ExperimentDto; project: ProjectDet
   );
 }
 
-function DesignSummary({ e, project }: { e: ExperimentDto; project: ProjectDetail }) {
+export function DesignSummary({ e, project }: { e: ExperimentDto; project: ProjectDetail }) {
   return (
     <Card>
       <CardHeader title="The plan" description={e.approvedAt ? `Approved${e.approvedBy ? ` by ${e.approvedBy}` : ""} on ${formatDate(e.approvedAt)}. The plan is locked.` : undefined} />
@@ -245,7 +245,7 @@ function DesignSummary({ e, project }: { e: ExperimentDto; project: ProjectDetai
   );
 }
 
-function DesignForm({ e, project, onSaved }: { e: ExperimentDto; project: ProjectDetail; onSaved: (e: ExperimentDto) => void }) {
+export function DesignForm({ e, project, onSaved, onDeleted }: { e: ExperimentDto; project: ProjectDetail; onSaved: (e: ExperimentDto) => void; onDeleted?: () => void }) {
   const variant = e.variants.find((v) => v.key !== "original");
   const [name, setName] = useState(e.name);
   const [hypothesis, setHypothesis] = useState(e.hypothesis);
@@ -333,21 +333,22 @@ function DesignForm({ e, project, onSaved }: { e: ExperimentDto; project: Projec
           <Button onClick={() => approve.mutate()} loading={approve.isPending} icon={CheckCircle2}>
             Approve experiment
           </Button>
-          <DeleteDraft e={e} projectId={project.id} />
+          <DeleteDraft e={e} projectId={project.id} onDeleted={onDeleted} />
         </div>
       </form>
     </Card>
   );
 }
 
-function DeleteDraft({ e, projectId }: { e: ExperimentDto; projectId: string }) {
+function DeleteDraft({ e, projectId, onDeleted }: { e: ExperimentDto; projectId: string; onDeleted?: () => void }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const m = useMutation({
     mutationFn: () => del(`/api/experiments/${e.id}`),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["experiments", projectId] });
-      navigate(`/app/websites/${projectId}/experiments`);
+      if (onDeleted) onDeleted();
+      else navigate(`/app/websites/${projectId}/experiments`);
     },
   });
   return (
@@ -471,7 +472,7 @@ export function ResultBars({ r }: { r: ExperimentResultDto }) {
         {c.differencePp >= 0 ? "+" : ""}
         {formatPct(c.differencePp, 2).replace("%", "")} percentage points
         {c.relativeChangePct != null ? ` (${c.relativeChangePct >= 0 ? "+" : ""}${formatPct(c.relativeChangePct, 1)} relative)` : ""}. 95% range for the difference: {formatPct(c.ciLowPp, 2).replace("%", "")} to{" "}
-        {formatPct(c.ciHighPp, 2).replace("%", "")} points{c.pValue != null ? `, p = ${c.pValue < 0.001 ? "< 0.001" : c.pValue.toFixed(3)}` : ""}.
+        {formatPct(c.ciHighPp, 2).replace("%", "")} points{c.pValue != null ? `, p ${c.pValue < 0.001 ? "< 0.001" : `= ${c.pValue.toFixed(3)}`}` : ""}.
       </p>
       {c.reason && <p className="text-sm text-ink-muted">{c.reason}</p>}
     </div>

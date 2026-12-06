@@ -25,6 +25,8 @@ import { WebsitesPage } from "./pages/app/Websites";
 import { FeedbackPage } from "./pages/participant/Feedback";
 import { StudyWelcomePage } from "./pages/participant/StudyWelcome";
 import { DemoPage } from "./pages/public/Demo";
+import { JudgesPage } from "./pages/public/Judges";
+import { TourPage } from "./pages/public/Tour";
 import { FirstProjectTab } from "./pages/app/FirstProjectTab";
 import { LandingPage } from "./pages/public/Landing";
 import { LoginPage, SetPasswordPage, SignupPage } from "./pages/public/Auth";
@@ -38,7 +40,7 @@ function ScrollToTop() {
   const { pathname, hash } = useLocation();
   useEffect(() => {
     // Default title; pages with their own title set it in their effects, which run after this one.
-    document.title = pathname.startsWith("/app") ? "First Five" : "First Five — Test Your Website With Real Users";
+    document.title = pathname.startsWith("/app") ? "First Five" : "First Five: AI-powered conversion optimisation for ecommerce";
     if (!hash) window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
   }, [pathname, hash]);
   return null;
@@ -53,6 +55,7 @@ export function App() {
       <Route element={<MarketingLayout />}>
         <Route path="/" element={<LandingPage />} />
         <Route path="/sample-report" element={<SampleReportPage />} />
+        <Route path="/judges" element={<JudgesPage />} />
       </Route>
       <Route path="/waitlist" element={<WaitlistPage />} />
       <Route path="/waitlist/success" element={<WaitlistSuccessPage />} />
@@ -63,6 +66,7 @@ export function App() {
       <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/terms" element={<TermsPage />} />
       <Route path="/demo" element={<DemoPage />} />
+      <Route path="/tour" element={<TourPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
       <Route path="/set-password" element={<SetPasswordPage />} />

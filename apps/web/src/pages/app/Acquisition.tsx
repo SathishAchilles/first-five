@@ -79,8 +79,8 @@ export function AcquisitionTab({ project }: { project: ProjectDetail }) {
                       </span>
                     </td>
                     <td className="px-3 py-3 tabular-nums">{formatInr(c.revenue)}</td>
-                    <td className="px-3 py-3 tabular-nums">{c.aov == null ? "—" : formatInr(c.aov)}</td>
-                    <td className="px-5 py-3 tabular-nums sm:px-6">{c.spend == null ? "—" : formatInr(c.spend)}</td>
+                    <td className="px-3 py-3 tabular-nums">{c.aov == null ? "No orders" : formatInr(c.aov)}</td>
+                    <td className="px-5 py-3 tabular-nums sm:px-6">{c.spend == null ? "No spend" : formatInr(c.spend)}</td>
                   </tr>
                 ))}
               </tbody>

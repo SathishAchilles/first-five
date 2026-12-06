@@ -73,6 +73,8 @@ export async function buildApp(opts: BuildOptions): Promise<{ app: FastifyInstan
         imgSrc: ["'self'", "data:"],
         fontSrc: ["'self'", "data:"],
         connectSrc: ["'self'"],
+        // The product demo video on the judges page (unlisted YouTube, privacy-enhanced host).
+        frameSrc: ["https://www.youtube-nocookie.com"],
         frameAncestors: ["'none'"],
         baseUri: ["'self'"],
         formAction: ["'self'"],

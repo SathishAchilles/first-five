@@ -2,7 +2,9 @@ import clsx from "clsx";
 import { Pause, Play, RotateCcw, SkipBack, SkipForward } from "lucide-react";
 import type { ReactNode } from "react";
 
-export const DEMO_VIDEO_URL: string | undefined = import.meta.env.VITE_DEMO_VIDEO_URL || undefined;
+/** The 105-second product demo (unlisted on YouTube); VITE_DEMO_VIDEO_URL overrides it. vercel.json's CSP allows this host in frame-src. */
+export const DEMO_VIDEO_URL: string | undefined = import.meta.env.VITE_DEMO_VIDEO_URL || "https://www.youtube-nocookie.com/embed/oRaEJBMUy5I";
+export const DEMO_VIDEO_WATCH_URL = "https://youtu.be/oRaEJBMUy5I";
 
 export function Section({
   id,

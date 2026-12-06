@@ -124,7 +124,7 @@ function checklist(e: Loaded): ExperimentDto["handoff"] {
   const metric = e.primaryMetric ? METRIC_LABELS[e.primaryMetric as ExperimentMetric] : "your primary metric";
   const variant = e.variants.find((v) => v.key !== "original");
   const steps = [
-    `Make the change on ${e.project.websiteUrl} in your own store tools: ${e.changeDescription || variant?.description || "the change described above"}. First Five doesn't edit your website.`,
+    `Make the change on ${e.project.websiteUrl} in your own store tools: ${(e.changeDescription || variant?.description || "the change described above").replace(/[.\s]+$/, "")}. First Five doesn't edit your website.`,
     "Split visitors evenly between the original and the change, using your A/B testing tool, your theme's split feature, or by alternating weeks if you have neither.",
     `Keep the test running until each version has at least ${e.minSamplePerVariant.toLocaleString("en-IN")} visitors.`,
     `Record, for each version, how many visitors saw it and how many of them converted on ${metric.toLowerCase()}.`,

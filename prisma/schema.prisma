@@ -28,6 +28,9 @@ model User {
   name         String?
   passwordHash String
   role         UserRole @default(account_admin)
+  // No-login demo visitors: a throwaway account seeded with the Skin & Co. sample store, deleted after guestExpiresAt.
+  isGuest        Boolean   @default(false)
+  guestExpiresAt DateTime?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -41,7 +44,9 @@ model User {
   setupSessions SetupSession[]
   auditLogs     AuditLog[]
   passwordSetupTokens PasswordSetupToken[]
+  approvedExperiments Experiment[] @relation("ExperimentApprover")
 
+  @@index([isGuest, guestExpiresAt])
   @@map("users")
 }
 
@@ -86,6 +91,8 @@ enum GrantSource {
   invitation_code
   payment
   admin
+  // Guest demo workspaces (no login, no payment).
+  demo
 }
 
 // A study entitlement. One credit is consumed atomically when a study is first launched.
@@ -226,6 +233,8 @@ model Project {
   firstConnectedAt  DateTime?
   lastIssue         String?
   lastIssueAt       DateTime?
+  // Seeded sample store (Skin & Co.): every screen labels its data as sample data.
+  isSample          Boolean           @default(false)
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
 
@@ -241,6 +250,9 @@ model Project {
   sdkTickets         SdkTicket[]
   sdkCredentials     SdkCredential[]
   events             EventRecord[]
+  channelPerformance ChannelPerformance[]
+  opportunities      Opportunity[]
+  experiments        Experiment[]
 
   @@index([ownerId])
   @@map("projects")
@@ -544,6 +556,16 @@ model StudySession {
   finalReason         String?
   dataQualityFlags    String[]       @default([])
   feedbackStatus      FeedbackStatus @default(not_prompted)
+  // Where the participant came from, read from the study link (UTM, click-ID presence) and the referrer's domain only.
+  acquisitionChannel  AcquisitionChannel?
+  utmSource           String?
+  utmMedium           String?
+  utmCampaign         String?
+  utmContent          String?
+  utmTerm             String?
+  hasGclid            Boolean        @default(false)
+  hasFbclid           Boolean        @default(false)
+  referrerDomain      String?
   createdAt           DateTime       @default(now())
 
   study        Study                  @relation(fields: [studyId], references: [id], onDelete: Cascade)
@@ -994,4 +1016,149 @@ model AnalyticsSnapshot {
 
   @@unique([studyId, studyVersion])
   @@map("analytics_snapshots")
+}
+
+// ───────────────────────── Conversion optimisation ─────────────────────────
+
+enum AcquisitionChannel {
+  instagram_ads
+  meta_ads
+  google_ads
+  organic_search
+  social
+  referral
+  email
+  direct
+  other
+}
+
+// Builder-imported daily channel performance (CSV). Re-importing a date and channel replaces the row.
+model ChannelPerformance {
+  id         String             @id @default(uuid()) @db.Uuid
+  projectId  String             @db.Uuid
+  date       DateTime           @db.Date
+  channel    AcquisitionChannel
+  visitors   Int
+  orders     Int
+  revenue    Decimal            @db.Decimal(14, 2)
+  spend      Decimal?           @db.Decimal(14, 2)
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, date, channel])
+  @@map("channel_performance")
+}
+
+enum OpportunityRating {
+  low
+  medium
+  high
+}
+
+enum OpportunityStatus {
+  open
+  planned
+  testing
+  fixed
+  dismissed
+}
+
+// A problem worth fixing: from an approved report finding, or added by the owner.
+model Opportunity {
+  id                   String            @id @default(uuid()) @db.Uuid
+  projectId            String            @db.Uuid
+  studyId              String?           @db.Uuid
+  findingId            String?           @unique @db.Uuid
+  title                String
+  problem              String
+  suggestion           String?
+  step                 String?
+  quotes               Json              @default("[]")
+  supportingSessionIds String[]          @default([])
+  affectedCount        Int               @default(0)
+  totalSessions        Int               @default(0)
+  evidenceStrength     String            @default("inconclusive")
+  impact               OpportunityRating @default(medium)
+  effort               OpportunityRating @default(medium)
+  impactEdited         Boolean           @default(false)
+  effortEdited         Boolean           @default(false)
+  status               OpportunityStatus @default(open)
+  learning             String?
+  ownerAdded           Boolean           @default(false)
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  project     Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  experiments Experiment[]
+
+  @@index([projectId])
+  @@map("opportunities")
+}
+
+enum ExperimentStatus {
+  draft
+  approved
+  running
+  completed
+}
+
+enum ExperimentDecision {
+  ship
+  do_not_ship
+  retest
+}
+
+model Experiment {
+  id                  String              @id @default(uuid()) @db.Uuid
+  projectId           String              @db.Uuid
+  opportunityId       String?             @db.Uuid
+  name                String
+  hypothesis          String
+  // ux_director | template | owner | demo
+  hypothesisSource    String              @default("template")
+  changeDescription   String              @default("")
+  primaryMetric       String?
+  secondaryMetrics    String[]            @default([])
+  minSamplePerVariant Int                 @default(1000)
+  status              ExperimentStatus    @default(draft)
+  approvedById        String?             @db.Uuid
+  approvedAt          DateTime?
+  startedAt           DateTime?
+  completedAt         DateTime?
+  decision            ExperimentDecision?
+  learning            String?
+  // Seeded sample results (demo store): always labelled simulated.
+  isSimulated         Boolean             @default(false)
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  project     Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  opportunity Opportunity?        @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  approvedBy  User?               @relation("ExperimentApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  variants    ExperimentVariant[]
+
+  @@index([projectId])
+  @@index([opportunityId])
+  @@map("experiments")
+}
+
+model ExperimentVariant {
+  id           String   @id @default(uuid()) @db.Uuid
+  experimentId String   @db.Uuid
+  // "original" or "variant"
+  key          String
+  name         String
+  description  String   @default("")
+  position     Int      @default(0)
+  // { [metric]: { visitors, conversions } }, recorded by the builder.
+  results      Json     @default("{}")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  experiment Experiment @relation(fields: [experimentId], references: [id], onDelete: Cascade)
+
+  @@unique([experimentId, key])
+  @@map("experiment_variants")
 }

@@ -571,7 +571,7 @@ export interface AdminClientListResponse {
 
 export interface AdminGrantDto {
   id: string;
-  source: "invitation_code" | "payment" | "admin";
+  source: "invitation_code" | "payment" | "admin" | "demo";
   planKey: string;
   studyCredits: number;
   creditsUsed: number;

@@ -61,7 +61,10 @@ export function ProductPageMock({
   highlight = false,
   focus,
   className,
+  improvement,
 }: {
+  /** What the improved version adds; defaults to the skin-type block from the headline experiment. */
+  improvement?: { title: string; body: string };
   variant?: "original" | "improved";
   /** Outline the change in the improved version. */
   highlight?: boolean;
@@ -93,8 +96,8 @@ export function ProductPageMock({
           {variant === "improved" && (
             <Changed on={highlight}>
               <div className="rounded-md bg-mint px-2 py-1">
-                <div className="font-semibold text-forest">Suits these skin types</div>
-                <div className="text-ink-soft">{p.skinTypes.join(" · ")}</div>
+                <div className="font-semibold text-forest">{improvement?.title ?? "Suits these skin types"}</div>
+                <div className="text-ink-soft">{improvement?.body ?? p.skinTypes.join(" · ")}</div>
               </div>
             </Changed>
           )}

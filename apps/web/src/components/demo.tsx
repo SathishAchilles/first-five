@@ -2,11 +2,16 @@ import { SAMPLE_DATA_LABEL, SIMULATED_RESULTS_LABEL } from "@firstfive/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Info } from "lucide-react";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { errorMessage, post } from "../lib/api";
+import { useAuth } from "../lib/auth";
 
 /** Inline label for any screen showing the Skin & Co. sample store. */
 export function SampleDataNote({ simulated = false }: { simulated?: boolean }) {
+  const { me } = useAuth();
+  const { pathname } = useLocation();
+  // In the app, guests already see the same sentence in the demo banner; the tour and other pages keep it.
+  if (!simulated && me?.user.isGuest && pathname.startsWith("/app")) return null;
   return (
     <p className="flex items-start gap-2 rounded-lg border border-sage bg-ivory px-3 py-2 text-sm text-ink-soft" role="note">
       <Info className="mt-0.5 h-4 w-4 shrink-0 text-forest" aria-hidden />

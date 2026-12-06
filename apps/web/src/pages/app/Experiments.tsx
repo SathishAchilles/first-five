@@ -194,6 +194,14 @@ function ExperimentDetail({ project }: { project: ProjectDetail }) {
   );
 }
 
+/** The outlined block shown in the improved sample product page for this experiment. */
+function improvementFor(e: ExperimentDto): { title: string; body: string } | undefined {
+  const text = `${e.name} ${e.changeDescription}`.toLowerCase();
+  if (/skin/.test(text)) return undefined;
+  if (/deliver|shipping/.test(text)) return { title: "Delivery ₹79, free above ₹999", body: "Shown under the price, before checkout." };
+  return { title: "The change", body: e.changeDescription || e.variants.find((v) => v.key !== "original")?.description || e.name };
+}
+
 function VariantsPreview({ e, project }: { e: ExperimentDto; project: ProjectDetail }) {
   if (!project.isSample) return null;
   return (
@@ -204,7 +212,7 @@ function VariantsPreview({ e, project }: { e: ExperimentDto; project: ProjectDet
       </figure>
       <figure>
         <figcaption className="mb-2 text-sm font-medium text-ink">With the change (outlined)</figcaption>
-        <ProductPageMock variant="improved" highlight />
+        <ProductPageMock variant="improved" highlight improvement={improvementFor(e)} />
       </figure>
       <p className="text-sm text-ink-muted sm:col-span-2">Preview of the sample store. {e.changeDescription}</p>
     </div>

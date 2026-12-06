@@ -71,8 +71,8 @@ export function WebsitesPage() {
     <>
       {notices}
       <PageHeader
-        title="Websites"
-        description="The products you're testing with First Five."
+        title="Stores & apps"
+        description="The online stores and apps you're improving with First Five."
         action={
           atLimit ? (
             <Link to="/access" className="text-sm font-medium text-accent hover:underline">

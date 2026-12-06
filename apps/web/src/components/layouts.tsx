@@ -168,12 +168,15 @@ export function AppLayout() {
     <NavLink
       key={l.to}
       to={l.to}
-      className={({ isActive }) =>
-        clsx(
+      className={({ isActive: routeActive }) => {
+        // Acquisition, Opportunities and Experiments live under a store's tabs; light the matching nav item instead of "Stores & apps".
+        const tab = /^\/app\/websites\/[^/]+\/(acquisition|opportunities|experiments)/.exec(location.pathname)?.[1];
+        const isActive = tab ? l.to === `/app/${tab}` : routeActive;
+        return clsx(
           "flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
           isActive ? "bg-accent-soft text-accent-ink" : "text-ink-soft hover:bg-slate-100 hover:text-ink",
         )
-      }
+      }}
     >
       <l.icon className="h-4 w-4" aria-hidden />
       {l.label}

@@ -7,6 +7,11 @@ import { z } from "zod";
 
 export * from "./labels";
 export * from "./types";
+export * from "./demo/skinco";
+export * from "./stats";
+export * from "./revenue";
+export * from "./acquisition";
+export * from "./priority";
 
 const trimmed = (max: number) => z.string().trim().max(max);
 

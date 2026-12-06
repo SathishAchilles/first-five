@@ -1,3 +1,10 @@
+SUPERSEDED (December 2026)
+This reference pack is superseded by the December 2026 repositioning of First Five
+as AI-powered conversion optimisation for D2C and ecommerce. See PRODUCT.md for the
+current positioning, tagline ("Don't just track conversions. Optimise them."), brand
+palette and capability truth table. The approved hero, full-page design, copy and CTA
+labels below no longer apply to new work. Keep these files for history only.
+
 FIRST FIVE LANDING PAGE REFERENCE PACK
 
 Contents:

@@ -100,6 +100,10 @@ describe("guest demo workspace", () => {
     });
     const res = await h.app.inject({ method: "GET", url: "/api/sdk/session", headers: { authorization: "Bearer guest-credential", origin: SKIN_AND_CO.websiteUrl } });
     expect(res.statusCode).toBe(403);
+    // Also for a non-sample project a guest owns.
+    await h.db.project.update({ where: { id: p.id }, data: { isSample: false } });
+    const again = await h.app.inject({ method: "GET", url: "/api/sdk/session", headers: { authorization: "Bearer guest-credential", origin: SKIN_AND_CO.websiteUrl } });
+    expect(again.statusCode).toBe(403);
   });
 
   it("resets the workspace to the seeded state", async () => {

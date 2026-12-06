@@ -77,7 +77,7 @@ function HeroVisual() {
         </div>
       </div>
       <p className="mt-6 text-[12px] text-ink-muted">
-        <Tag>Sample store</Tag> <span className="ml-1">Skin & Co. is a fictional store.</span>
+        <Tag>Sample store</Tag> <span className="ml-1">Skin & Co. is a fictional store. Direct Meta and Google Ads connections are planned.</span>
       </p>
     </div>
   );

@@ -143,7 +143,7 @@ export async function pairTicket(ctx: AppContext, raw: unknown, origin: string |
 
 /** Consume-once transaction shared by exchange and pair: issues the setup or live credential for a ticket. */
 async function consumeTicket(ctx: AppContext, project: Project, t: SdkTicket, origin: string | undefined, sdk_version: string | undefined): Promise<ExchangeResponse> {
-  if (project.isSample) throw sdkError(403, "sample_project", "Sample demo stores don't accept live tracking.");
+  if (project.isSample || (await ownedByGuest(ctx, project.ownerId))) throw sdkError(403, "sample_project", "Sample demo stores don't accept live tracking.");
   if (t.consumedAt) throw sdkError(410, "ticket_consumed", "This link has already been used.");
   if (t.expiresAt <= new Date()) throw sdkError(410, "ticket_expired", "This link has expired.");
   if (t.allowedOrigin && t.allowedOrigin !== origin && !(await projectAllowsOrigin(ctx, project.id, origin))) {
@@ -219,7 +219,7 @@ export async function resolveCredential(ctx: AppContext, authorization: string |
   if (!token || token.length > 200) throw sdkError(401, "unauthenticated", "Missing SDK credential.");
   const credential = await ctx.db.sdkCredential.findUnique({ where: { tokenHash: sha256(token) }, include: { project: true } });
   if (!credential) throw sdkError(401, "unauthenticated", "Invalid SDK credential.");
-  if (credential.project.isSample) throw sdkError(403, "sample_project", "Sample demo stores don't accept live tracking.");
+  if (credential.project.isSample || (await ownedByGuest(ctx, credential.project.ownerId))) throw sdkError(403, "sample_project", "Sample demo stores don't accept live tracking.");
   if (credential.revokedAt || credential.expiresAt <= new Date()) throw sdkError(410, "session_expired", "This SDK session has ended.");
   if (origin && origin !== credential.origin && !(await projectAllowsOrigin(ctx, credential.projectId, origin))) {
     throw sdkError(403, "origin_not_allowed", "This credential isn't valid on this origin.");
@@ -615,4 +615,9 @@ export async function enqueueAnalytics(tx: Prisma.TransactionClient, ctx: AppCon
 
 export async function auditSdk(ctx: AppContext, action: string, resourceId: string, metadata?: Prisma.InputJsonValue) {
   await audit(ctx.db, { actorType: "sdk", action, resourceType: "project", resourceId, metadata });
+}
+
+/** Demo guests never receive live SDK traffic, on any project they own. */
+async function ownedByGuest(ctx: AppContext, ownerId: string) {
+  return Boolean((await ctx.db.user.findUnique({ where: { id: ownerId }, select: { isGuest: true } }))?.isGuest);
 }

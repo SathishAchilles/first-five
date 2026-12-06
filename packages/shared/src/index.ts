@@ -13,6 +13,7 @@ export * from "./revenue";
 export * from "./acquisition";
 export * from "./priority";
 export * from "./experiment-csv";
+export * from "./research";
 
 const trimmed = (max: number) => z.string().trim().max(max);
 

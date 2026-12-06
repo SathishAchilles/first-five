@@ -76,7 +76,7 @@ describe("experiments", () => {
     const [o, v] = seeded.variants;
     const r = json(await owner.client.post(`/api/experiments/${e.id}/results`, { metric: seeded.primaryMetric, original: o!.results[seeded.primaryMetric], variant: v!.results[seeded.primaryMetric] }));
     expect(r.status).toBe("running");
-    const expected = { exp_skin_type: "positive", exp_delivery: "inconclusive", exp_finder: "negative" }[seeded.key];
+    const expected = { exp_ingredients: "inconclusive", exp_delivery: "positive", exp_popup: "negative" }[seeded.key];
     expect(r.outcome).toBe(expected);
   });
 
@@ -109,7 +109,7 @@ describe("experiments", () => {
     expect(list.every((x: { isSimulated: boolean }) => x.isSimulated)).toBe(true);
     expect(list.map((x: { outcome: string }) => x.outcome).sort()).toEqual(["inconclusive", "negative", "positive"]);
     const opps = json(await g.get(`/api/projects/${p.id}/opportunities`)).opportunities;
-    const reviews = opps.find((o: { title: string }) => o.title === "Make skin-type information clearer");
+    const reviews = opps.find((o: { title: string }) => o.title === "Make verified ingredient information easier to find");
     const created = json(await g.post(`/api/projects/${p.id}/experiments`, { opportunityId: reviews.id }));
     expect(created.hypothesisSource).toBe("demo");
     expect(created.hypothesis).toBe(SKIN_AND_CO.headlineExperiment.hypothesis);

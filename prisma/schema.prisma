@@ -1080,6 +1080,8 @@ model Opportunity {
   affectedCount        Int               @default(0)
   totalSessions        Int               @default(0)
   evidenceStrength     String            @default("inconclusive")
+  // What to do about it: review_ads | improve_page | review_offer | keep_investigating. Not every problem needs a page change.
+  action               String            @default("improve_page")
   impact               OpportunityRating @default(medium)
   effort               OpportunityRating @default(medium)
   impactEdited         Boolean           @default(false)

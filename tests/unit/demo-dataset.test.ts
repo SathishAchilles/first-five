@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { compareProportions, SKIN_AND_CO, STORE_METRICS } from "@firstfive/shared";
 
-describe("Skin & Co. dataset", () => {
+describe("VELORA dataset", () => {
   it("channel totals add up to the store metrics", () => {
     expect(SKIN_AND_CO.channels.reduce((n, c) => n + c.visitors, 0)).toBe(STORE_METRICS.visitors);
     expect(SKIN_AND_CO.channels.reduce((n, c) => n + c.orders, 0)).toBe(STORE_METRICS.orders);
-    expect(STORE_METRICS.conversionPct).toBe(1.8);
+    expect(STORE_METRICS.conversionPct).toBe(2.4);
   });
 
   it("daily channel rows sum to each channel's totals", () => {
@@ -18,9 +18,16 @@ describe("Skin & Co. dataset", () => {
     }
   });
 
-  it("store conversion equals the headline experiment's control rate", () => {
-    const control = SKIN_AND_CO.headlineExperiment.variants[0].results.purchase_conversion!;
-    expect(compareProportions(control, control).controlRate).toBe(STORE_METRICS.conversionPct);
+  it("store conversion equals the headline experiment's original rate (2.4% vs 3.0%)", () => {
+    const [o, v] = SKIN_AND_CO.headlineExperiment.variants;
+    const c = compareProportions(o.results.purchase_conversion!, v.results.purchase_conversion!, SKIN_AND_CO.headlineExperiment.minSamplePerVariant);
+    expect(c.controlRate).toBe(STORE_METRICS.conversionPct);
+    expect(c.variantRate).toBe(3);
+    expect(c.outcome).toBe("inconclusive");
+  });
+
+  it("every opportunity has one of the four actions, and all four appear", () => {
+    expect(new Set(SKIN_AND_CO.opportunities.map((o) => o.action))).toEqual(new Set(["review_ads", "improve_page", "review_offer", "keep_investigating"]));
   });
 
   it("sessions match the problem counts and channel session counts", () => {
@@ -28,13 +35,14 @@ describe("Skin & Co. dataset", () => {
     for (const p of SKIN_AND_CO.problems) {
       expect(SKIN_AND_CO.sessions.filter((s) => s.problem === p.key)).toHaveLength(p.affectedSessions);
     }
-    expect(SKIN_AND_CO.mainProblem.affectedSessions).toBe(142);
+    expect(SKIN_AND_CO.mainProblem.affectedSessions).toBe(9);
+    expect(SKIN_AND_CO.mainProblem.outOf).toBe(SKIN_AND_CO.sessions.filter((s) => s.channel === "organic_search").length);
     for (const c of SKIN_AND_CO.channels) expect(SKIN_AND_CO.sessions.filter((s) => s.channel === c.key)).toHaveLength(c.sessions);
   });
 
   it("every main-problem quote appears in recorded feedback", () => {
     const said = new Set(SKIN_AND_CO.sessions.map((s) => s.feedback));
-    for (const q of ["Is it safe for sensitive skin?", "Can I use this on dry skin?", "I can't find my skin type.", "Will this cause irritation?"]) {
+    for (const q of ["I couldn't find whether it's fragrance-free.", "Is there any fragrance in this?", "Where's the full ingredient list?"]) {
       expect(said.has(q)).toBe(true);
     }
   });
@@ -48,6 +56,8 @@ describe("Skin & Co. dataset", () => {
 
   it("labels sessions in order", () => {
     expect(SKIN_AND_CO.sessions[0]!.label).toBe("Shopper 001");
-    expect(SKIN_AND_CO.sessions[319]!.label).toBe("Shopper 320");
+    expect(SKIN_AND_CO.sessions[119]!.label).toBe("Shopper 120");
+    const featured = SKIN_AND_CO.sessions[0]!;
+    expect(featured).toMatchObject({ channel: "organic_search", problem: "missing_info", completed: false, feedback: "I couldn't find whether it's fragrance-free." });
   });
 });

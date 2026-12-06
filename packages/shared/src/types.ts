@@ -721,6 +721,8 @@ export interface OpportunityDto {
   affectedCount: number;
   totalSessions: number;
   evidenceStrength: "inconclusive" | "limited" | "supported";
+  /** What to do about it: review the ads, improve the page, review the offer or keep investigating. */
+  action: "review_ads" | "improve_page" | "review_offer" | "keep_investigating";
   impact: OpportunityRatingValue;
   effort: OpportunityRatingValue;
   status: OpportunityStatusValue;

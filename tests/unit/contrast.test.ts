@@ -36,7 +36,10 @@ const SMALL_TEXT: [string, string][] = [
   ["accent", "surface"],
   ["accent.ink", "accent.soft"],
   ["ivory", "forest"],
-  ["sage", "forest"],
+  ["ivory", "obsidian"],
+  ["growth", "obsidian"],
+  ["coral.ink", "ivory"],
+  ["slate.ink", "ivory"],
   ["surface", "deep"],
   ["surface", "accent"],
 ];
@@ -46,8 +49,9 @@ describe("brand colour contrast (WCAG AA)", () => {
     expect(contrast(tok(fg), tok(bg))).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("documents that growth and amber are not small-text colours on ivory", () => {
+  it("documents that mint, slate and coral are not small-text colours on ivory", () => {
     expect(contrast(tok("growth"), tok("ivory"))).toBeLessThan(4.5);
-    expect(contrast(tok("amber"), tok("ivory"))).toBeLessThan(4.5);
+    expect(contrast(tok("slate"), tok("ivory"))).toBeLessThan(4.5);
+    expect(contrast(tok("coral"), tok("ivory"))).toBeLessThan(4.5);
   });
 });

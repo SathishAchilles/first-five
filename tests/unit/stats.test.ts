@@ -46,7 +46,7 @@ describe("compareProportions", () => {
   });
 
   it("matches the seeded experiments' stated decisions", () => {
-    const expected = { exp_skin_type: "positive", exp_delivery: "inconclusive", exp_finder: "negative" } as const;
+    const expected = { exp_ingredients: "inconclusive", exp_delivery: "positive", exp_popup: "negative" } as const;
     for (const e of SKIN_AND_CO.experiments) {
       const [o, v] = e.variants;
       const r = compareProportions(o.results[e.primaryMetric]!, v.results[e.primaryMetric]!, e.minSamplePerVariant);

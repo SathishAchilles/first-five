@@ -16,6 +16,7 @@ type Tx = Prisma.TransactionClient | AppContext["db"];
 
 const RATING = z.enum(["low", "medium", "high"]);
 const STATUS = z.enum(["open", "planned", "testing", "fixed", "dismissed"]);
+const ACTION = z.enum(["review_ads", "improve_page", "review_offer", "keep_investigating"]);
 
 export const CreateOpportunitySchema = z.object({
   title: z.string().trim().min(3).max(160),
@@ -23,10 +24,11 @@ export const CreateOpportunitySchema = z.object({
   suggestion: z.string().trim().max(1000).optional(),
   impact: RATING.optional(),
   effort: RATING.optional(),
+  action: ACTION.optional(),
 });
 
 export const UpdateOpportunitySchema = z
-  .object({ title: z.string().trim().min(3).max(160), impact: RATING, effort: RATING, status: STATUS, suggestion: z.string().trim().max(1000).nullable() })
+  .object({ title: z.string().trim().min(3).max(160), impact: RATING, effort: RATING, status: STATUS, action: ACTION, suggestion: z.string().trim().max(1000).nullable() })
   .partial()
   .refine((v) => Object.keys(v).length > 0, "Nothing to update.");
 
@@ -80,6 +82,8 @@ export async function syncOpportunitiesFromReport(db: Tx, reportId: string) {
           title: titleFrom(f.suggestion, f.title),
           impact: defaultImpact(`${f.title} ${f.observed}`),
           effort: "medium",
+          // One or two answers are a clue, not a pattern: investigate before changing the page.
+          action: f.evidenceStrength === "inconclusive" ? "keep_investigating" : "improve_page",
         },
       });
       created++;
@@ -132,6 +136,7 @@ function toDto(
     affectedCount: r.affectedCount,
     totalSessions: r.totalSessions,
     evidenceStrength: evidence,
+    action: (["review_ads", "improve_page", "review_offer", "keep_investigating"].includes(r.action) ? r.action : "improve_page") as OpportunityDto["action"],
     impact: r.impact,
     effort: r.effort,
     status: r.status,
@@ -157,6 +162,7 @@ export async function createOpportunity(ctx: AppContext, userId: string, project
       effort: input.effort ?? "medium",
       impactEdited: Boolean(input.impact),
       effortEdited: Boolean(input.effort),
+      action: input.action ?? "improve_page",
       ownerAdded: true,
       evidenceStrength: "inconclusive",
     },

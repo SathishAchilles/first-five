@@ -39,7 +39,7 @@ export function BehaviourAndFeedback() {
       intro="A customer can spend five minutes exploring a product and still leave without buying. First Five looks at what happened during that visit and helps uncover what held them back."
     >
       <div ref={p.ref} className="grid gap-6 lg:grid-cols-2">
-        <div className="relative rounded-2xl border border-sage bg-[#EFE6D8] p-4 sm:p-6">
+        <div className="flex flex-col justify-center rounded-2xl border border-sage bg-[#EFE6D8] p-4 sm:p-8">
           <div className="mb-3 flex items-center justify-between text-[13px] text-ink-soft">
             <span>skinandco.example</span>
             <Tag>Sample store</Tag>
@@ -51,12 +51,12 @@ export function BehaviourAndFeedback() {
               className="pointer-events-none absolute h-6 w-6 -translate-x-1/2 -translate-y-1/2 fill-forest text-ivory drop-shadow transition-all duration-700 ease-out motion-reduce:transition-none"
               style={{ left: cursor.x, top: cursor.y }}
             />
-            {p.step >= 3 && (
-              <div className="absolute bottom-3 right-3 max-w-[70%] rounded-xl border border-sage bg-surface p-3 text-[13px] shadow-float" role="note">
-                <div className="font-semibold text-forest">{story[3].text}</div>
-                {p.step >= 4 && <div className="mt-1.5 rounded-md bg-amber-soft px-2 py-1 text-amber-ink">{story[4].text}</div>}
-              </div>
-            )}
+          </div>
+          <div className={clsx("mt-4 min-h-[92px] transition-opacity duration-500", p.step >= 3 ? "opacity-100" : "opacity-0")} aria-hidden={p.step < 3}>
+            <div className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm border border-sage bg-surface p-3 text-[14px] shadow-soft">
+              <div className="font-semibold text-forest">{story[3].text}</div>
+              <div className={clsx("mt-1.5 rounded-md bg-amber-soft px-2 py-1 text-amber-ink transition-opacity", p.step >= 4 ? "opacity-100" : "opacity-0")}>{story[4].text}</div>
+            </div>
           </div>
         </div>
         <div className="rounded-2xl border border-sage bg-surface p-4 sm:p-6">

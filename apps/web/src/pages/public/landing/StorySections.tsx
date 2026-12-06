@@ -62,7 +62,7 @@ function HeroVisual() {
           <div className="rounded-xl border border-sage bg-surface p-4 shadow-soft">
             <div className="flex items-center justify-between text-[12px] font-semibold text-ink-muted">
               <span>Recurring problem</span>
-              <span className="rounded-full bg-amber-soft px-2 py-0.5 text-amber-ink">{D.mainProblem.affectedSessions} sessions</span>
+              <span className="whitespace-nowrap rounded-full bg-amber-soft px-2 py-0.5 text-amber-ink">{D.mainProblem.affectedSessions} sessions</span>
             </div>
             <p className="mt-2 text-[14px] font-semibold leading-snug text-forest">{D.mainProblem.title}</p>
             <p className="mt-2 text-[13px] text-ink-soft">“{D.mainProblem.quotes[4]}”</p>

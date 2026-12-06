@@ -25,6 +25,8 @@ export default async function globalSetup() {
       DATABASE_URL,
       SESSION_SECRET: "e2e-secret-e2e-secret-e2e-secret-012345",
       LOG_LEVEL: "warn",
+      // Browser tests open many demo stores from one address.
+      DEMO_CREATIONS_PER_HOUR: "1000",
       // Pin payment config: Prisma would otherwise load these from a developer's local .env.
       PAYMENTS_ENABLED: "false",
       UPI_PAYEE_VPA: "",

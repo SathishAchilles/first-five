@@ -21,7 +21,7 @@ export function SampleDataNote({ simulated = false }: { simulated?: boolean }) {
 }
 
 /** Shown on every app screen in a guest workspace: sample-data label, Reset sample store and the guided walkthrough. */
-export function DemoBanner() {
+export function DemoBanner({ onResetting }: { onResetting?: (resetting: boolean) => void }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [confirming, setConfirming] = useState(false);
@@ -31,9 +31,13 @@ export function DemoBanner() {
     onSuccess: async () => {
       setConfirming(false);
       setDone(true);
-      // Refetch everything the guest is looking at so their old edits disappear straight away.
-      await qc.resetQueries({ predicate: (q) => q.queryKey[0] !== "me" });
+      // The reset replaces the sample project, so its old id is gone. Take the old pages off screen
+      // first, then drop (not refetch) every cached query so nothing asks for the old id again.
+      onResetting?.(true);
       navigate("/app");
+      await new Promise((r) => setTimeout(r, 0));
+      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
+      onResetting?.(false);
     },
   });
   const resetError = reset.error

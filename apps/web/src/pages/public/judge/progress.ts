@@ -24,6 +24,15 @@ export interface JudgeProgress {
 const keyFor = (userId: string) => `ff:judge:v1:${userId}`;
 const validStep = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= JUDGE_STEP_COUNT;
 
+/** Forget the saved walkthrough (step, experiment and anything else kept for this visitor). */
+export function clearJudgeProgress(userId: string) {
+  try {
+    window.localStorage.removeItem(keyFor(userId));
+  } catch {
+    // Nothing saved, nothing to clear.
+  }
+}
+
 function load(userId: string): JudgeProgress {
   try {
     const raw = window.localStorage.getItem(keyFor(userId));

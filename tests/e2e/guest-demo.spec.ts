@@ -58,7 +58,7 @@ test.describe("no-login demo workspace", () => {
     const explain = row(MAIN).getByRole("button", { name: "Explain this with AI" });
     if (await explain.count()) {
       await explain.click();
-      await expect(row(MAIN).getByText(/Written by First Five AI \(Claude\) from this opportunity's evidence|Summary from the evidence/)).toBeVisible({ timeout: 30_000 });
+      await expect(row(MAIN).getByText(/Written by First Five AI from this evidence|Summary from the evidence/)).toBeVisible({ timeout: 30_000 });
     }
 
     // Fixed work sits after open work, in its own group.
@@ -73,9 +73,22 @@ test.describe("no-login demo workspace", () => {
     await page.reload();
     await expect(row("Match the glow ad to the cream it sells").getByRole("combobox", { name: "Recommended action" })).toHaveValue("keep_investigating", { timeout: 20_000 });
 
+    // After a reset nothing may ask for the old project id again (no 404s, no console errors).
+    const notFound: string[] = [];
+    const consoleErrors: string[] = [];
+    page.on("response", (r) => {
+      if (r.status() === 404 && r.url().includes("/api/")) notFound.push(r.url());
+    });
+    page.on("console", (m) => {
+      if (m.type() === "error") consoleErrors.push(m.text());
+    });
     await page.getByRole("button", { name: "Reset sample store" }).click();
     await page.getByRole("button", { name: "Yes, reset" }).click();
     await expect(page.getByText("Sample store reset.")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("heading", { name: "VELORA Skin" })).toBeVisible({ timeout: 20_000 });
+    await page.waitForLoadState("networkidle");
+    expect(notFound).toEqual([]);
+    expect(consoleErrors).toEqual([]);
     await page.goto("/app/opportunities");
     await expect(row("Match the glow ad to the cream it sells").getByRole("combobox", { name: "Recommended action" })).toHaveValue("review_ads", { timeout: 20_000 });
   });
@@ -90,7 +103,7 @@ test.describe("no-login demo workspace", () => {
     await expect(page.getByText("30 of 1,000 visitors").first()).toBeVisible();
     await expect(page.getByText(/Keep testing\. The gap could still be chance\./)).toBeVisible();
     await expect(page.getByText(/Approved by the store owner/)).toBeVisible();
-    await expect(page.getByText(/Sample draft|Drafted by First Five AI from the evidence|Template|Written by you/).first()).toBeVisible();
+    await expect(page.getByText(/Sample draft|Written by First Five AI from this evidence|Template|Written by you/).first()).toBeVisible();
   });
 
   test("shopper journeys list the followed shoppers and open a timeline", async ({ page }) => {

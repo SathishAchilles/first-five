@@ -148,7 +148,7 @@ function InstallTab({ project: p }: { project: ProjectDetail }) {
             </div>
           </Card>
           <Card>
-            <CardHeader title="Using an AI coding assistant?" description="Paste this prompt into Claude Code, Lovable, Cursor or similar." />
+            <CardHeader title="Using an AI coding assistant?" description="Paste this prompt into Lovable, Cursor or a similar AI coding assistant." />
             <div className="space-y-3 p-5 sm:p-6">
               <div className="rounded-lg border border-line bg-canvas p-4 text-sm leading-relaxed text-ink-soft whitespace-pre-line">{p.snippet.assistantPrompt}</div>
               <CopyButton text={p.snippet.assistantPrompt} label="Copy prompt" onCopied={markCopied} />

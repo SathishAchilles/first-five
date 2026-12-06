@@ -30,7 +30,7 @@ export function Section({
       id={id}
       aria-labelledby={id ? `${id}-title` : undefined}
       className={clsx(
-        "scroll-mt-16 px-4 py-20 sm:px-8 sm:py-28",
+        "scroll-mt-20 px-4 py-20 sm:px-8 sm:py-28",
         tone === "white" && "bg-surface",
         tone === "ivory" && "bg-ivory",
         tone === "forest" && "bg-forest text-ivory",

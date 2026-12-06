@@ -9,6 +9,7 @@ import { SampleDataNote } from "../../components/demo";
 import { Alert, Button, Card, CardHeader, EmptyState, ErrorState, Field, Input, LinkButton, Pill, Spinner } from "../../components/ui";
 import { ApiError, api, errorMessage, fieldErrors, patch, post } from "../../lib/api";
 import { useFlip } from "../../lib/flip";
+import { AI_WRITTEN_LABEL, modelName } from "../../lib/format";
 
 const RATINGS: OpportunityRatingValue[] = ["low", "medium", "high"];
 const STATUS_LABEL: Record<OpportunityStatusValue, string> = { open: "Open", planned: "Planned", testing: "Testing", fixed: "Fixed", dismissed: "Dismissed" };
@@ -57,11 +58,16 @@ export function OpportunitiesTab({ project }: { project: ProjectDetail }) {
             </div>
             <p className="mt-0.5 text-sm text-ink-muted">{o.problem}</p>
             <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-              <span className="font-medium text-amber-ink">{evidenceCount(o, project.isSample)}</span>
-              <span className="text-ink-soft">{EVIDENCE_LABEL[o.evidenceStrength]}</span>
-              <ActionSelect value={o.action} onChange={(action) => update.mutate({ id: o.id, body: { action } })} />
-              <RatingSelect label="Impact" value={o.impact} onChange={(v) => update.mutate({ id: o.id, body: { impact: v } })} />
-              <RatingSelect label="Effort" value={o.effort} onChange={(v) => update.mutate({ id: o.id, body: { effort: v } })} />
+              <span className="inline-flex flex-wrap items-center gap-x-4 gap-y-1">
+                <span className="font-medium text-amber-ink">{evidenceCount(o, project.isSample)}</span>
+                <span className="text-ink-soft">{EVIDENCE_LABEL[o.evidenceStrength]}</span>
+              </span>
+              {/* The three controls sit on their own line in every row and wrap together. */}
+              <span className="flex w-full flex-wrap items-center gap-x-4 gap-y-1">
+                <ActionSelect value={o.action} onChange={(action) => update.mutate({ id: o.id, body: { action } })} />
+                <RatingSelect label="Impact" value={o.impact} onChange={(v) => update.mutate({ id: o.id, body: { impact: v } })} />
+                <RatingSelect label="Effort" value={o.effort} onChange={(v) => update.mutate({ id: o.id, body: { effort: v } })} />
+              </span>
             </div>
           </div>
           <div className="flex items-center gap-3 sm:justify-end">
@@ -334,8 +340,9 @@ function ExplainWithAi({ opportunityId }: { opportunityId: string }) {
         <div className="rounded-lg border border-sage bg-surface p-3" aria-live="polite">
           <div className="flex items-center gap-1.5 text-xs font-medium text-forest">
             <Sparkles className="h-3.5 w-3.5" aria-hidden />
-            {m.data.source === "ai" ? "Written by First Five AI (Claude) from this opportunity's evidence" : "Summary from the evidence"}
+            {m.data.source === "ai" ? AI_WRITTEN_LABEL : "Summary from the evidence"}
           </div>
+          {m.data.source === "ai" && m.data.model && <p className="mt-0.5 text-xs text-ink-muted">Model: {modelName(m.data.model)}</p>}
           <p className="mt-1.5 whitespace-pre-line text-ink">{m.data.text}</p>
         </div>
       )}

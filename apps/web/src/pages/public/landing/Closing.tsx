@@ -252,9 +252,9 @@ export function FinalCta() {
   return (
     <section aria-labelledby="final-title" className="bg-obsidian px-4 py-24 sm:px-8 sm:py-32">
       <div className="mx-auto max-w-[1180px]">
-        <h2 id="final-title" className="text-[42px] font-semibold leading-[1.02] tracking-[-0.035em] text-ivory sm:text-[72px]">
-          <span className="block">Understand your shoppers.</span>{" "}
-          <span className="block text-growth">Make shopping better.</span>
+        <h2 id="final-title" className="text-[clamp(26px,6.8vw,72px)] font-semibold leading-[1.06] tracking-[-0.035em] text-ivory">
+          <span className="block [text-wrap:balance]">Understand your shoppers.</span>{" "}
+          <span className="block text-growth [text-wrap:balance]">Make shopping better.</span>
         </h2>
         <p className="mt-6 max-w-xl text-[18px] leading-relaxed text-sage">Find what stops shoppers from buying. Make the right changes. Keep learning what works.</p>
         <Link

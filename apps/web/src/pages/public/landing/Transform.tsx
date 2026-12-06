@@ -27,7 +27,7 @@ export function Variations() {
     >
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:gap-12">
         <div>
-          <div role="tablist" aria-label="Page changes" className="mb-4 flex flex-wrap gap-1.5 rounded-xl border border-sage bg-surface p-1.5">
+          <div role="tablist" aria-label="Page changes" className="mb-4 grid grid-cols-2 gap-1.5 rounded-xl border border-sage bg-surface p-1.5 sm:flex sm:flex-wrap">
             {OPTIONS.map((x) => (
               <button
                 key={x.v}

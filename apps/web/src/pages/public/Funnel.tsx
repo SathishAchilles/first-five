@@ -651,7 +651,7 @@ export function PrivacyPage() {
       <h2>How long we keep it</h2>
       <p>Guest workspaces and everything in them are deleted after 24 hours without activity. You can also reset the workspace at any time.</p>
       <h2>AI</h2>
-      <p>Some explanations and drafts are written by Claude, an AI model from Anthropic, using only the sample evidence in your workspace.</p>
+      <p>Some explanations and drafts are written by First Five AI, using only the sample evidence in your workspace. It runs on an AI model reached through OpenRouter, by default Google Gemini 3.8 Flash, and labels everything it writes.</p>
       <h2>Contact</h2>
       <p>Questions? Contact The Builders, the team behind First Five, through the hackathon.</p>
     </LegalPage>
@@ -670,6 +670,8 @@ export function TermsPage() {
       <p>VELORA Skin and its shoppers are made up. Results marked as simulated are not real customer performance.</p>
       <h2>Fair use</h2>
       <p>Please don't try to break the service or put personal or sensitive information into the demo.</p>
+      <h2>AI</h2>
+      <p>Explanations and drafts written by First Five AI are labelled "Written by First Five AI from this evidence". They can be wrong, so check them before you act.</p>
       <h2>Contact</h2>
       <p>Questions? Contact The Builders, the team behind First Five, through the hackathon.</p>
     </LegalPage>

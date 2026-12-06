@@ -37,3 +37,13 @@ export function hostOf(url: string): string {
     return url;
   }
 }
+
+/** Label every AI explanation or draft the same way, whichever provider wrote it. */
+export const AI_WRITTEN_LABEL = "Written by First Five AI from this evidence";
+
+const MODEL_NAMES: Record<string, string> = { "google/gemini-3.8-flash": "Gemini 3.8 Flash" };
+
+/** A readable name for the model id the API returns, e.g. "google/gemini-3.8-flash" becomes "Gemini 3.8 Flash". Unknown ids are shown as they are. */
+export function modelName(id: string): string {
+  return MODEL_NAMES[id] ?? id;
+}

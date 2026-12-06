@@ -20,6 +20,7 @@ import { Link } from "react-router-dom";
 import { ProductPageMock, VeloraProduct } from "../../../components/storefront";
 import { Alert, Button, ErrorState, LinkButton, Spinner } from "../../../components/ui";
 import { api, ApiError, errorMessage, post } from "../../../lib/api";
+import { AI_WRITTEN_LABEL, modelName } from "../../../lib/format";
 import { DesignForm, DesignSummary, ResultBars } from "../../app/Experiments";
 import type { JudgeProgress } from "./progress";
 
@@ -840,8 +841,9 @@ function ExplainWithAI({ o }: { o: OpportunityDto }) {
       {r && (
         <div className="rounded-xl border border-forest/30 bg-mint/30 p-4" role="status">
           <p className="text-sm font-semibold text-forest" data-testid="explain-source">
-            {r.source === "ai" ? "Written by First Five AI (Claude) from this evidence" : "Summary from the evidence"}
+            {r.source === "ai" ? AI_WRITTEN_LABEL : "Summary from the evidence"}
           </p>
+          {r.source === "ai" && r.model && <p className="mt-0.5 text-xs text-ink-muted">Model: {modelName(r.model)}</p>}
           <p className="mt-2 whitespace-pre-line text-obsidian">{r.text}</p>
           {r.source === "ai" && <p className="mt-2 text-xs text-ink-muted">Based only on the observations and answers shown above. Check it before you act.</p>}
         </div>
@@ -977,7 +979,7 @@ function AiDraftNote({ e }: { e: ExperimentDto }) {
   if (e.hypothesisSource !== "ux_director") return null;
   return (
     <div className="rounded-xl border border-forest bg-forest px-4 py-3 text-ivory" data-testid="ai-drafted">
-      <p className="font-semibold text-growth">Drafted by First Five AI from the evidence</p>
+      <p className="font-semibold text-growth">{AI_WRITTEN_LABEL}</p>
       <p className="mt-1 text-sm text-ivory/85">The hypothesis below was written from this finding's observations and shopper answers. Edit anything before you approve it.</p>
     </div>
   );

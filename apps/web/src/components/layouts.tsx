@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { BarChart3, FlaskConical, LayoutDashboard, Lightbulb, LogOut, Menu, MessageSquareText, Settings, ShieldCheck, Store, Users, X } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { DemoBanner } from "./demo";
@@ -32,8 +32,24 @@ const MARKETING_LINKS = [
 function SectionLink({ hash, children, className, onClick }: { hash: string; children: ReactNode; className?: string; onClick?: () => void }) {
   const location = useLocation();
   if (location.pathname === "/") {
+    // Close any open menu first, then scroll, so the sticky header is its normal height when the
+    // section lands (a collapsing menu would otherwise pull the heading up under the header).
+    const go = (e: MouseEvent<HTMLAnchorElement>) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      const target = document.getElementById(hash);
+      if (!target) return;
+      e.preventDefault();
+      onClick?.();
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+          window.history.pushState(window.history.state, "", `#${hash}`);
+        }),
+      );
+    };
     return (
-      <a href={`#${hash}`} className={className} onClick={onClick}>
+      <a href={`#${hash}`} className={className} onClick={go}>
         {children}
       </a>
     );
@@ -86,7 +102,7 @@ export function MarketingHeader() {
       {open && (
         <nav id="marketing-menu" aria-label="Main" className="border-t border-sage/60 bg-ivory px-4 pb-4 pt-2 md:hidden">
           {MARKETING_LINKS.map((l) => (
-            <SectionLink key={l.hash} hash={l.hash} className={menuLink}>
+            <SectionLink key={l.hash} hash={l.hash} className={menuLink} onClick={() => setOpen(false)}>
               {l.label}
             </SectionLink>
           ))}
@@ -195,6 +211,7 @@ export function AppLayout() {
   const { me, logout } = useAuth();
   const location = useLocation();
   const [open, setOpen] = useState(false);
+  const [resetting, setResetting] = useState(false);
   useEffect(() => setOpen(false), [location.pathname]);
 
   const isGuest = Boolean(me?.user.isGuest);
@@ -227,7 +244,7 @@ export function AppLayout() {
 
   return (
     <div className="min-h-screen bg-canvas">
-      {isGuest && <DemoBanner />}
+      {isGuest && <DemoBanner onResetting={setResetting} />}
       <header className="sticky top-0 z-30 border-b border-line bg-surface">
         <div className="mx-auto flex h-14 max-w-content items-center gap-6 px-4 sm:px-6">
           <Logo to="/app" />
@@ -268,7 +285,13 @@ export function AppLayout() {
         )}
       </header>
       <main className="mx-auto max-w-content px-4 py-8 sm:px-6 sm:py-10">
-        <Outlet />
+        {resetting ? (
+          <p role="status" className="text-ink-muted">
+            Resetting the sample store
+          </p>
+        ) : (
+          <Outlet />
+        )}
       </main>
     </div>
   );

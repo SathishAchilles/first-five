@@ -113,7 +113,7 @@ test.describe("For judges walkthrough", () => {
     await expect(actions.locator("[data-recommended]")).toContainText("Review the offer");
     // Explain the selected finding with AI (falls back to a summary of the evidence).
     await page.getByRole("button", { name: "Explain this with AI" }).click();
-    await expect(page.getByTestId("explain-source")).toHaveText(/Written by First Five AI \(Claude\) from this evidence|Summary from the evidence/, { timeout: 30_000 });
+    await expect(page.getByTestId("explain-source")).toHaveText(/Written by First Five AI from this evidence|Summary from the evidence/, { timeout: 30_000 });
     await expect(page.getByTestId("explain-ai")).toContainText(/\w{20,}|\w+ \w+ \w+/);
 
     // 6. Before and after, then create and approve the experiment via the real API.
@@ -152,9 +152,20 @@ test.describe("For judges walkthrough", () => {
     await expectStep(page, 3);
     await page.getByRole("navigation", { name: "Walkthrough steps" }).getByRole("button", { name: "Step 8: Explore First Five" }).click();
     await expectStep(page, 8);
-    await expect(page.getByRole("button", { name: "Start the walkthrough over", exact: true })).toBeVisible();
+    // Start over asks first (no browser dialog); Cancel keeps the step.
+    await page.getByRole("button", { name: "Start the walkthrough over", exact: true }).click();
+    const confirm = page.getByRole("group", { name: "Confirm start over" });
+    await expect(confirm).toContainText("Start over? This also resets the sample store, so you can create the experiment again.");
+    await confirm.getByRole("button", { name: "Cancel" }).click();
+    await expect(confirm).toHaveCount(0);
+    await expectStep(page, 8);
+    // Yes resets the sample store, forgets the saved progress and lands on step 1.
     await page.getByRole("button", { name: "Restart the walkthrough", exact: true }).click();
+    await confirm.getByRole("button", { name: "Yes, start over" }).click();
     await expectStep(page, 1);
+    await expect(page).toHaveURL(/\/judge\?step=1$/);
+    const saved = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("ff:judge:v1:")).map((k) => JSON.parse(localStorage.getItem(k)!)));
+    expect(saved.every((p) => p.step === 1 && !p.experimentId)).toBe(true);
 
     // Explore the product reaches the app.
     await page.getByRole("banner").getByRole("link", { name: "Explore the product" }).click();

@@ -95,7 +95,7 @@ export function FindOut() {
           </div>
 
           <div className={clsx("mt-5 rounded-xl bg-obsidian p-5 transition-all duration-500", s >= 7 ? "opacity-100" : "opacity-25")}>
-            <p className="text-[12px] font-semibold text-growth">Likely reason and a change to test, drafted by First Five's AI</p>
+            <p className="text-[12px] font-semibold text-growth">Likely reason and a change to test. Written by First Five AI from this evidence</p>
             <p className="mt-1 text-[20px] font-semibold leading-snug text-ivory">{opp.title}.</p>
             <p className="mt-2 text-[14px] leading-relaxed text-sage">One answer is a clue, not a universal cause. A repeated pattern is a reason to test. The owner approves the change first.</p>
           </div>

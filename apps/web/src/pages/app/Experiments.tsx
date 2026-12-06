@@ -26,7 +26,7 @@ const OUTCOME: Record<"positive" | "negative" | "inconclusive", { label: string;
 };
 const STATUS_LABEL = { draft: "Draft", approved: "Approved", running: "Running", completed: "Completed" } as const;
 const DECISION_LABEL = { ship: "Ship it", do_not_ship: "Don't ship", retest: "Test again" } as const;
-const SOURCE_LABEL = { ux_director: "Drafted by First Five AI from the evidence", template: "Template", owner: "Written by you", demo: "Sample draft" } as const;
+const SOURCE_LABEL = { ux_director: "Written by First Five AI from this evidence", template: "Template", owner: "Written by you", demo: "Sample draft" } as const;
 
 /** What First Five recommends from the primary result so far. The owner still makes the call. */
 export const RECOMMENDATION: Record<"positive" | "negative" | "inconclusive", string> = {

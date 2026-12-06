@@ -28,7 +28,7 @@ export function Hero() {
     <section aria-labelledby="hero-title" className="overflow-hidden bg-ivory px-4 pb-20 pt-14 sm:px-8 sm:pb-28 sm:pt-20">
       <div className="mx-auto max-w-[1180px]">
         <div className="max-w-[1100px]">
-          <h1 id="hero-title" className="text-[42px] font-semibold leading-[1.02] tracking-[-0.035em] text-obsidian sm:text-[64px] lg:text-[76px]">
+          <h1 id="hero-title" className="text-[42px] font-semibold leading-[1.02] tracking-[-0.035em] text-obsidian sm:text-[56px] lg:text-[68px]">
             <span className="block">Find out why shoppers don't buy.</span>{" "}
             <span className="block text-forest">Fix what gets in their way.</span>
           </h1>

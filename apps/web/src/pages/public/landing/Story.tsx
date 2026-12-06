@@ -65,7 +65,7 @@ export function Problem() {
           </p>
           <p className="mt-6 text-[13px] text-ink-muted">
             <a href={stat.url} target="_blank" rel="noreferrer" className="underline decoration-sage underline-offset-4 hover:text-forest">
-              {stat.source}, {stat.year}
+              {stat.source}, page updated {stat.year}
             </a>
           </p>
         </aside>

@@ -62,7 +62,8 @@ export interface ShopperStat {
 
 const BAYMARD_URL = "https://baymard.com/lists/cart-abandonment-rate";
 const BAYMARD_SOURCE = "Baymard Institute, cart abandonment research";
-const BAYMARD_YEAR = "2026";
+// The page date (last updated 28 Oct 2026), not a survey year: Baymard does not state one on the public page.
+const BAYMARD_YEAR = "Oct 2026";
 const OTHER_REASONS_BASE =
   "US online shoppers who abandoned for a reason other than just browsing (Baymard excludes the just-browsing segment from this distribution)";
 

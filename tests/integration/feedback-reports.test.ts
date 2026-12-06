@@ -225,7 +225,7 @@ describe("payments and provider status", () => {
     await h.db.user.update({ where: { email }, data: { role: "superadmin" } });
     const list = json(await client.get("/api/admin/integrations")).providers;
     const status = Object.fromEntries(list.map((p: { provider: string; status: string }) => [p.provider, p.status]));
-    expect(status).toMatchObject({ sdk: "not_configured", posthog: "not_configured", agenticorg: "not_configured", pinelabs: "not_configured", postgres: "configured" });
+    expect(status).toMatchObject({ sdk: "not_configured", posthog: "not_configured", ux_director: "not_configured", pinelabs: "not_configured", postgres: "configured" });
     expect(JSON.stringify(list)).not.toContain("test-secret");
     const v = json(await client.post("/api/admin/integrations/postgres/verify"));
     expect(v.result.status).toBe("verified");

@@ -79,9 +79,12 @@ describe("direct UPI payments (manual confirmation)", () => {
 
     const admin = await adminClient();
     expect((await admin.post(`/api/admin/payments/${oa}/reject`)).statusCode).toBe(200);
-    expect((await admin.post(`/api/admin/payments/${oa}/confirm`)).statusCode).toBe(409);
+    // A rejected payment grants nothing...
     expect(json(await a.client.get("/api/auth/me")).entitlement.status).toBe("none");
     expect(json(await a.client.get(`/api/payments/orders/${oa}`)).status).toBe("failed");
+    // ...but an admin can still confirm it if the money did arrive (rejected by mistake).
+    expect((await admin.post(`/api/admin/payments/${oa}/confirm`)).statusCode).toBe(200);
+    expect(json(await a.client.get("/api/auth/me")).entitlement.status).toBe("active");
   });
 
   it("requires sign-in to start checkout", async () => {

@@ -8,10 +8,12 @@ test.describe("no-login demo workspace", () => {
     await expect(page.getByText("Sample store. All data is fictional.").first()).toBeVisible({ timeout: 20_000 });
     await expect(page).toHaveURL(/\/app\/websites\/[^/]+\/overview/);
     await expect(page.getByRole("heading", { name: "VELORA Skin" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Your store today" })).toBeVisible();
+    await expect(page.getByText("Here's what needs your attention.")).toBeVisible();
     await expect(page.getByText("9 of 40 sensitive-skin shoppers").first()).toBeVisible();
     await expect(page.getByText("Keep testing. The gap could still be chance.").first()).toBeVisible();
     await expect(page.getByText(/\$[\d,]+/).first()).toBeVisible();
-    await expect(page.getByText("How First Five's AI helps")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Review opportunity" }).first()).toBeVisible();
     await expect(page.getByRole("button", { name: "Reset sample store" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Guided walkthrough" })).toBeVisible();
     // One navigation for the sample store: no store tabs, no back link, no builder sign-in or exit in guest UI.
@@ -29,18 +31,35 @@ test.describe("no-login demo workspace", () => {
     await page.goto("/app");
     const nav = page.getByRole("navigation", { name: "App" }).first();
     await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(nav.getByRole("link")).toHaveText(["Overview", "Opportunities", "Experiments", "Analytics"]);
     for (const [name, text] of [
-      ["Acquisition", "Channel performance"],
-      ["Shopper journeys", "Shopper 001"],
-      ["Customer feedback", "I couldn't find whether it's fragrance-free."],
       ["Opportunities", MAIN],
       ["Experiments", "Full ingredient list next to Add to cart"],
-      ["Overview", "What shoppers told us"],
+      ["Overview", "Your store today"],
+      ["Analytics", "Channel performance"],
     ] as const) {
       await nav.getByRole("link", { name }).click();
       await expect(page.getByText(text).first()).toBeVisible({ timeout: 20_000 });
     }
-    await expect(nav.getByRole("link", { name: "Settings" })).toHaveCount(0);
+    const analytics = page.getByRole("navigation", { name: "Sections" });
+    await analytics.getByRole("link", { name: "Shopper journeys" }).click();
+    await expect(page.getByText("Shopper 001").first()).toBeVisible({ timeout: 20_000 });
+    await analytics.getByRole("link", { name: "Customer feedback" }).click();
+    await expect(page.getByText("I couldn't find whether it's fragrance-free.").first()).toBeVisible({ timeout: 20_000 });
+    await expect(nav.getByRole("link", { name: "Analytics" })).toHaveAttribute("aria-current", "page");
+  });
+
+  test("opportunity detail shows behaviour, feedback, interpretation, the proposed change and the experiment together", async ({ page }) => {
+    await page.goto("/app/overview");
+    await page.getByRole("link", { name: "Review opportunity" }).first().click();
+    await expect(page.getByRole("heading", { level: 2, name: MAIN })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("region", { name: /What shoppers did/ })).toContainText("9 of 40 sensitive-skin shoppers");
+    await expect(page.getByRole("region", { name: /What shoppers said/ })).toContainText("“");
+    await expect(page.getByRole("region", { name: "First Five's interpretation" })).toBeVisible();
+    await expect(page.getByText("Proposed improvement")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Experiment" }).getByRole("link", { name: /Full ingredient list next to Add to cart/ })).toBeVisible();
+    await page.getByRole("link", { name: "← All opportunities" }).click();
+    await expect(page.getByText("What to fix first")).toBeVisible();
   });
 
   test("opportunities show actions; only page changes offer an experiment; edits persist and Reset restores", async ({ page }) => {

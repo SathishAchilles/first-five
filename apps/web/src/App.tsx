@@ -26,6 +26,7 @@ import { FeedbackPage } from "./pages/participant/Feedback";
 import { StudyWelcomePage } from "./pages/participant/StudyWelcome";
 import { DemoPage } from "./pages/public/Demo";
 import { JudgePage, JudgeRedirect } from "./pages/public/Judge";
+import { GuidedDemoPage } from "./pages/public/GuidedDemo";
 import { FirstProjectTab, ShopperJourneysRedirect } from "./pages/app/FirstProjectTab";
 import { LandingPage } from "./pages/public/Landing";
 import { LoginPage, SetPasswordPage, SignupPage } from "./pages/public/Auth";
@@ -66,7 +67,7 @@ export function App() {
       <Route path="/demo" element={<DemoPage />} />
       <Route path="/judge" element={<JudgePage />} />
       <Route path="/judges" element={<JudgeRedirect />} />
-      <Route path="/tour" element={<JudgeRedirect />} />
+      <Route path="/tour" element={<GuidedDemoPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
       <Route path="/set-password" element={<SetPasswordPage />} />
@@ -88,6 +89,7 @@ export function App() {
         <Route path="overview" element={<FirstProjectTab tab="overview" />} />
         <Route path="journeys" element={<ShopperJourneysRedirect />} />
         <Route path="feedback" element={<FirstProjectTab tab="feedback" />} />
+        <Route path="analytics" element={<FirstProjectTab tab="acquisition" />} />
         <Route path="websites" element={<WebsitesPage />} />
         <Route path="websites/new" element={<NewWebsitePage />} />
         <Route path="websites/:id/*" element={<WebsiteDetailPage />} />

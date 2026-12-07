@@ -1,7 +1,7 @@
 import clsx from "clsx";
-import { BarChart3, FlaskConical, LayoutDashboard, Lightbulb, LogOut, Menu, MessageSquareText, Settings, ShieldCheck, Store, Users, X } from "lucide-react";
+import { BarChart3, FlaskConical, LayoutDashboard, Lightbulb, LogOut, Menu, Settings, ShieldCheck, Store, X } from "lucide-react";
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { Link, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { DemoBanner } from "./demo";
 import { buttonClass } from "./ui";
@@ -24,10 +24,7 @@ export function Logo({ to = "/", className, size = "md" }: { to?: string; classN
 
 // ───────────────────────────── Marketing ─────────────────────────────
 
-const MARKETING_LINKS = [
-  { hash: "how", label: "How it works" },
-  { hash: "product", label: "Product" },
-];
+const MARKETING_LINKS = [{ hash: "how", label: "How it works" }];
 
 function SectionLink({ hash, children, className, onClick }: { hash: string; children: ReactNode; className?: string; onClick?: () => void }) {
   const location = useLocation();
@@ -61,9 +58,6 @@ function SectionLink({ hash, children, className, onClick }: { hash: string; chi
   );
 }
 
-const DECK_URL = "https://drive.google.com/file/d/1PrPIBTeHqwNQbLhTFndqNRP9vZRalO7Y/view?usp=sharing";
-const VIDEO_URL = "https://youtu.be/oRaEJBMUy5I";
-
 export function MarketingHeader() {
   const [open, setOpen] = useState(false);
   const location = useLocation();
@@ -80,13 +74,16 @@ export function MarketingHeader() {
               {l.label}
             </SectionLink>
           ))}
+          <Link to="/app" className={navLink}>
+            Product
+          </Link>
           <Link to="/judge" className={navLink}>
             For judges
           </Link>
         </nav>
         <div className="flex items-center gap-2">
-          <Link to="/app" className={buttonClass("primary", "md", "hidden h-10 bg-obsidian px-4 text-[14px] hover:bg-forest sm:inline-flex")}>
-            Explore First Five
+          <Link to="/tour" className={buttonClass("primary", "md", "hidden h-10 bg-obsidian px-4 text-[14px] hover:bg-forest sm:inline-flex")}>
+            See it in action
           </Link>
           <button
             className="rounded-md p-2 text-ink-soft hover:bg-sage-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent md:hidden"
@@ -106,11 +103,14 @@ export function MarketingHeader() {
               {l.label}
             </SectionLink>
           ))}
+          <Link to="/app" className={menuLink}>
+            Product
+          </Link>
           <Link to="/judge" className={menuLink}>
             For judges
           </Link>
-          <Link to="/app" className={menuLink}>
-            Explore First Five
+          <Link to="/tour" className={menuLink}>
+            See it in action
           </Link>
         </nav>
       )}
@@ -119,58 +119,24 @@ export function MarketingHeader() {
 }
 
 export function MarketingFooter() {
-  const link = "text-[14px] text-ink-soft hover:text-obsidian focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded";
-  const head = "mb-3 text-[13px] font-semibold text-obsidian";
+  const link = "rounded hover:text-obsidian focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
   return (
     <footer className="border-t border-sage/60 bg-ivory">
-      <div className="mx-auto grid max-w-[1244px] gap-10 px-4 py-12 sm:px-8 md:grid-cols-[1.4fr_1fr_1fr]">
-        <div className="max-w-sm">
-          <Logo size="sm" />
-          <p className="mt-3 text-[14px] leading-relaxed text-ink-soft">First Five. Find out why shoppers don't buy. Fix what gets in their way.</p>
-          <p className="mt-4 text-[14px] leading-relaxed text-ink-muted">
-            Built by The Builders: Hasmitha Rangaswamy and Sathish Babu.
-          </p>
-        </div>
-        <nav aria-label="Product links" className="flex flex-col gap-2.5">
-          <p className={head}>Product</p>
-          <SectionLink hash="how" className={link}>
-            How it works
-          </SectionLink>
+      <div className="mx-auto flex max-w-[1244px] flex-col gap-3 px-4 py-6 text-[13px] text-ink-muted sm:flex-row sm:items-center sm:justify-between sm:px-8">
+        <p>
+          <span className="font-semibold text-obsidian">First Five.</span> The Builders.
+        </p>
+        <nav aria-label="Footer" className="flex flex-wrap gap-x-5 gap-y-2">
           <Link to="/judge" className={link}>
-            Guided walkthrough
+            For judges
           </Link>
-          <Link to="/app" className={link}>
-            Explore the product
+          <Link to="/privacy" className={link}>
+            Privacy
           </Link>
-          <a href={DECK_URL} target="_blank" rel="noreferrer" className={link}>
-            Pitch deck
-          </a>
-          <a href={VIDEO_URL} target="_blank" rel="noreferrer" className={link}>
-            Product video
-          </a>
+          <Link to="/terms" className={link}>
+            Terms
+          </Link>
         </nav>
-        <nav aria-label="Research links" className="flex flex-col gap-2.5">
-          <p className={head}>Research</p>
-          <a href="https://baymard.com/lists/cart-abandonment-rate" target="_blank" rel="noreferrer" className={link}>
-            Baymard Institute
-          </a>
-          <a href="https://community.shopify.com/t/why-am-i-getting-traffic-but-no-sales-on-my-online-store/47055" target="_blank" rel="noreferrer" className={link}>
-            Shopify Community
-          </a>
-        </nav>
-      </div>
-      <div className="border-t border-sage/60">
-        <div className="mx-auto flex max-w-[1244px] flex-col gap-2 px-4 py-4 text-[12px] text-ink-muted sm:flex-row sm:items-center sm:justify-between sm:px-8">
-          <p>© {new Date().getFullYear()} First Five. VELORA Skin is a fictional store used to show the product.</p>
-          <nav aria-label="Legal" className="flex gap-4">
-            <Link to="/privacy" className="rounded hover:text-obsidian focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-              Privacy
-            </Link>
-            <Link to="/terms" className="rounded hover:text-obsidian focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-              Terms
-            </Link>
-          </nav>
-        </div>
       </div>
     </footer>
   );
@@ -190,20 +156,18 @@ export function MarketingLayout({ children }: { children?: ReactNode }) {
 
 const NAV = [
   { to: "/app/overview", label: "Overview", icon: LayoutDashboard },
-  { to: "/app/acquisition", label: "Acquisition", icon: BarChart3 },
-  { to: "/app/journeys", label: "Shopper journeys", icon: Users },
-  { to: "/app/feedback", label: "Customer feedback", icon: MessageSquareText },
   { to: "/app/opportunities", label: "Opportunities", icon: Lightbulb },
   { to: "/app/experiments", label: "Experiments", icon: FlaskConical },
+  { to: "/app/analytics", label: "Analytics", icon: BarChart3 },
   { to: "/app/websites", label: "Stores", icon: Store },
   { to: "/app/settings", label: "Settings", icon: Settings },
 ];
 
 /** Which nav item a workspace path belongs to; store tabs light the matching section instead of "Stores". */
 function sectionOf(pathname: string): string | null {
-  const tab = /^\/app\/websites\/[^/]+\/(overview|acquisition|feedback|opportunities|experiments|tests)/.exec(pathname)?.[1];
-  if (tab) return tab === "tests" ? "/app/journeys" : `/app/${tab}`;
-  if (/^\/app\/(tests|reports|journeys)(\/|$)/.test(pathname)) return "/app/journeys";
+  const tab = /^\/app\/websites\/[^/]+\/(overview|acquisition|feedback|opportunities|experiments|tests|analytics)/.exec(pathname)?.[1];
+  if (tab) return ["acquisition", "feedback", "tests", "analytics"].includes(tab) ? "/app/analytics" : `/app/${tab}`;
+  if (/^\/app\/(tests|reports|journeys|acquisition|feedback)(\/|$)/.test(pathname)) return "/app/analytics";
   return null;
 }
 
@@ -217,23 +181,24 @@ export function AppLayout() {
   const isGuest = Boolean(me?.user.isGuest);
   // Guests explore the one sample store, so the store list and account settings stay out of their way.
   const links = [...NAV.filter((l) => !(isGuest && (l.to === "/app/settings" || l.to === "/app/websites"))), ...(me?.user.role === "superadmin" ? [{ to: "/app/admin", label: "Superadmin", icon: ShieldCheck }] : [])];
-  const navItems = links.map((l) => (
-    <NavLink
-      key={l.to}
-      to={l.to}
-      className={({ isActive: routeActive }) => {
-        const section = sectionOf(location.pathname);
-        const isActive = section ? l.to === section : routeActive;
-        return clsx(
+  const section = sectionOf(location.pathname);
+  const navItems = links.map((l) => {
+    const isActive = section ? l.to === section : location.pathname === l.to || location.pathname.startsWith(`${l.to}/`);
+    return (
+      <Link
+        key={l.to}
+        to={l.to}
+        aria-current={isActive ? "page" : undefined}
+        className={clsx(
           "flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
           isActive ? "bg-accent-soft text-accent-ink" : "text-ink-soft hover:bg-slate-100 hover:text-ink",
-        )
-      }}
-    >
-      <l.icon className="h-4 w-4" aria-hidden />
-      {l.label}
-    </NavLink>
-  ));
+        )}
+      >
+        <l.icon className="h-4 w-4" aria-hidden />
+        {l.label}
+      </Link>
+    );
+  });
 
   const signOut = async () => {
     // End the session, then load the next page fresh. Clearing the session in place would make the

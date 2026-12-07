@@ -68,7 +68,7 @@ export function DemoBanner({ onResetting }: { onResetting?: (resetting: boolean)
               Reset sample store
             </button>
           )}
-          <Link to="/judge" className="rounded-md px-2 py-1 font-medium text-forest hover:bg-sage-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+          <Link to="/tour" className="rounded-md px-2 py-1 font-medium text-forest hover:bg-sage-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
             Guided walkthrough
           </Link>
         </span>

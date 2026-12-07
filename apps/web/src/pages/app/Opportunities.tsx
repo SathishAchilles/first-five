@@ -4,7 +4,8 @@ import { evidenceCount } from "../../components/status";
 import clsx from "clsx";
 import { ChevronDown, FlaskConical, Lightbulb, Plus, Sparkles } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
+import { ProductPageMock } from "../../components/storefront";
 import { SampleDataNote } from "../../components/demo";
 import { Alert, Button, Card, CardHeader, EmptyState, ErrorState, Field, Input, LinkButton, Pill, Spinner } from "../../components/ui";
 import { ApiError, api, errorMessage, fieldErrors, patch, post } from "../../lib/api";
@@ -74,6 +75,12 @@ export function OpportunitiesTab({ project }: { project: ProjectDetail }) {
             <span className="whitespace-nowrap text-sm text-ink-muted">
               Priority <span className="font-semibold tabular-nums text-ink">{o.priority.score}</span>
             </span>
+            <Link
+              to={`/app/websites/${project.id}/opportunities/${o.id}`}
+              className="whitespace-nowrap rounded-md bg-obsidian px-3 py-1.5 text-sm font-semibold text-ivory hover:bg-forest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              Review opportunity
+            </Link>
             <button
               type="button"
               className="inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-1 text-sm font-medium text-growth-ink hover:bg-mint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
@@ -346,6 +353,156 @@ function ExplainWithAi({ opportunityId }: { opportunityId: string }) {
           <p className="mt-1.5 whitespace-pre-line text-ink">{m.data.text}</p>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Which drawn page version shows the proposed change, for the sample store's page fixes. */
+function previewFor(o: OpportunityDto): "ingredients" | "delivery" | null {
+  const t = `${o.title} ${o.suggestion ?? ""}`.toLowerCase();
+  if (t.includes("ingredient")) return "ingredients";
+  if (t.includes("delivery")) return "delivery";
+  return null;
+}
+
+/**
+ * One opportunity in one place: the problem, what shoppers did, what they said,
+ * First Five's reading of it, the recommended action, the proposed change and
+ * where its experiment stands. Observation, shopper words and interpretation are labelled apart.
+ */
+export function OpportunityDetail({ project }: { project: ProjectDetail }) {
+  const { opportunityId } = useParams();
+  const qc = useQueryClient();
+  const key = ["opportunities", project.id];
+  const q = useQuery({ queryKey: key, queryFn: () => api<{ opportunities: OpportunityDto[] }>(`/api/projects/${project.id}/opportunities`) });
+  const update = useMutation({
+    mutationFn: (body: Partial<Pick<OpportunityDto, "status" | "action">>) => patch<OpportunityDto>(`/api/opportunities/${opportunityId}`, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: key }),
+  });
+  if (q.isLoading) return <Spinner />;
+  if (q.error) return <ErrorState message={errorMessage(q.error)} onRetry={() => q.refetch()} />;
+  const o = q.data!.opportunities.find((x) => x.id === opportunityId);
+  const back = (
+    <Link to={`/app/websites/${project.id}/opportunities`} className="text-sm font-medium text-growth-ink hover:underline">
+      ← All opportunities
+    </Link>
+  );
+  if (!o) return <EmptyState icon={Lightbulb} title="Opportunity not found" description="It may have been removed or the sample store was reset." action={back} />;
+  const label = ACTION_LABELS[o.action];
+  const preview = o.action === "improve_page" ? previewFor(o) : null;
+  const section = "rounded-xl border border-line bg-surface p-5";
+  const kicker = "text-xs font-semibold uppercase tracking-wide";
+  return (
+    <div className="space-y-5">
+      {back}
+      {project.isSample && <SampleDataNote />}
+      <div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Pill tone={o.status === "fixed" ? "success" : o.status === "testing" ? "accent" : "neutral"}>{STATUS_LABEL[o.status]}</Pill>
+          <span className="text-sm text-ink-soft">{EVIDENCE_LABEL[o.evidenceStrength]}</span>
+        </div>
+        <h2 className="mt-2 text-2xl font-semibold text-ink">{o.title}</h2>
+        <p className="mt-1 max-w-3xl text-ink-soft">{o.problem}</p>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <section className={section} aria-labelledby="obs">
+          <h3 id="obs" className={clsx(kicker, "text-ink-muted")}>What shoppers did · observed</h3>
+          <p className="mt-2 text-lg font-semibold text-amber-ink">{evidenceCount(o, project.isSample)}</p>
+          {o.step && <p className="mt-1 text-sm text-ink-soft">Where it happened: {o.step}</p>}
+          {o.supportingSessions.length > 0 && o.studyId && (
+            <div className="mt-3 flex flex-wrap gap-2 text-sm">
+              {o.supportingSessions.slice(0, 6).map((s) => (
+                <Link key={s.id} to={`/app/tests/${o.studyId}/participants/${s.id}`} className="rounded-md border border-line px-2 py-1 text-ink hover:border-accent">
+                  {s.label}
+                </Link>
+              ))}
+              {o.supportingSessions.length > 6 && <span className="self-center text-ink-muted">and {o.supportingSessions.length - 6} more</span>}
+            </div>
+          )}
+        </section>
+        <section className={section} aria-labelledby="said">
+          <h3 id="said" className={clsx(kicker, "text-coral-ink")}>What shoppers said · their words</h3>
+          {o.quotes.length > 0 ? (
+            <ul className="mt-2 space-y-2 text-sm">
+              {o.quotes.slice(0, 4).map((x) => (
+                <li key={x.responseId} className="text-ink">
+                  “{x.text}”
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-sm text-ink-soft">No shopper answers are linked to this yet.</p>
+          )}
+        </section>
+        <section className={section} aria-labelledby="interp">
+          <h3 id="interp" className={clsx(kicker, "text-forest")}>First Five's interpretation</h3>
+          <p className="mt-2 text-sm text-ink">
+            {label.finding}. {label.detail}
+          </p>
+          <div className="mt-3 text-sm">
+            <ExplainWithAi opportunityId={o.id} />
+          </div>
+        </section>
+      </div>
+
+      <section className={section} aria-labelledby="rec">
+        <h3 id="rec" className={clsx(kicker, "text-ink-muted")}>Recommended action</h3>
+        <p className="mt-1 text-lg font-semibold text-ink">{label.action}</p>
+        {o.suggestion && <p className="mt-1 text-ink-soft">{o.suggestion}</p>}
+        {preview && (
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <div>
+              <p className="mb-2 text-sm font-medium text-ink-soft">Current page</p>
+              <ProductPageMock variant="original" />
+            </div>
+            <div>
+              <p className="mb-2 text-sm font-medium text-ink-soft">Proposed improvement</p>
+              <ProductPageMock variant={preview} highlight />
+            </div>
+          </div>
+        )}
+        {o.action !== "improve_page" && <p className="mt-2 text-sm text-ink-soft">{NEXT_STEP[o.action]}</p>}
+      </section>
+
+      <section className={section} aria-labelledby="exp">
+        <h3 id="exp" className={clsx(kicker, "text-ink-muted")}>Experiment</h3>
+        {o.experiments.length > 0 ? (
+          <ul className="mt-2 space-y-1">
+            {o.experiments.map((e) => (
+              <li key={e.id} className="flex flex-wrap items-center gap-2">
+                <Link to={`/app/websites/${project.id}/experiments/${e.id}`} className="font-medium text-growth-ink underline-offset-2 hover:underline">
+                  {e.name}
+                </Link>
+                {e.outcome ? <Pill tone={OUTCOME_TONE[e.outcome]}>{e.outcome[0]!.toUpperCase() + e.outcome.slice(1)}</Pill> : <Pill>Waiting for results</Pill>}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-sm text-ink-soft">No experiment yet.</p>
+        )}
+        <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
+          {o.action === "improve_page" && o.experiments.length === 0 && (
+            <LinkButton to={`/app/websites/${project.id}/experiments/new?opportunity=${o.id}`} icon={FlaskConical} size="sm">
+              Design an experiment
+            </LinkButton>
+          )}
+          <label className="inline-flex items-center gap-2 text-ink-soft">
+            Status
+            <select
+              className="rounded-md border border-line bg-surface px-1.5 py-1 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              value={o.status}
+              onChange={(e) => update.mutate({ status: e.target.value as OpportunityStatusValue })}
+            >
+              {(Object.keys(STATUS_LABEL) as OpportunityStatusValue[]).map((s) => (
+                <option key={s} value={s}>
+                  {STATUS_LABEL[s]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </section>
     </div>
   );
 }

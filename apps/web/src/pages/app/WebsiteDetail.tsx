@@ -1,10 +1,10 @@
 import { INTEGRATION_STATUS_HELP, type ConnectionCheck, type CustomerFeedbackResponse, type SessionListItem, type DiscoveryResponse, type ProjectDetail, type SetupLaunchResponse, type StudySummary } from "@firstfive/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ExternalLink, FileSearch, MousePointerClick, Plus, RefreshCw, Smartphone, Trash2 } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, Route, Routes, useNavigate, useParams } from "react-router-dom";
 import { AcquisitionTab } from "./Acquisition";
-import { OpportunitiesTab } from "./Opportunities";
+import { OpportunitiesTab, OpportunityDetail } from "./Opportunities";
 import { ExperimentsTab } from "./Experiments";
 import { CustomerFeedbackTab } from "./CustomerFeedback";
 import { OverviewTab } from "./Overview";
@@ -73,11 +73,9 @@ export function WebsiteDetailPage() {
         <Tabs
           tabs={[
             { to: `/app/websites/${p.id}/overview`, label: "Overview" },
-            { to: `/app/websites/${p.id}/acquisition`, label: "Acquisition" },
-            { to: `/app/websites/${p.id}/tests`, label: "Shopper journeys" },
-            { to: `/app/websites/${p.id}/feedback`, label: "Customer feedback" },
             { to: `/app/websites/${p.id}/opportunities`, label: "Opportunities" },
             { to: `/app/websites/${p.id}/experiments`, label: "Experiments" },
+            { to: `/app/websites/${p.id}/acquisition`, label: "Analytics" },
             // The sample store is fictional: there is nothing to install or configure.
             ...(p.isSample
               ? []
@@ -94,10 +92,12 @@ export function WebsiteDetailPage() {
         <Route index element={p.isSample ? <Navigate to="overview" replace /> : <InstallTab project={p} />} />
         <Route path="overview" element={<OverviewTab project={p} />} />
         <Route path="journey" element={p.isSample ? <Navigate to="../overview" replace /> : <JourneyTab project={p} />} />
-        <Route path="tests" element={<ShopperJourneysTab project={p} />} />
-        <Route path="acquisition" element={<AcquisitionTab project={p} />} />
-        <Route path="feedback" element={<CustomerFeedbackTab project={p} />} />
+        <Route path="analytics" element={<Navigate to="../acquisition" replace />} />
+        <Route path="tests" element={<AnalyticsSection project={p}><ShopperJourneysTab project={p} /></AnalyticsSection>} />
+        <Route path="acquisition" element={<AnalyticsSection project={p}><AcquisitionTab project={p} /></AnalyticsSection>} />
+        <Route path="feedback" element={<AnalyticsSection project={p}><CustomerFeedbackTab project={p} /></AnalyticsSection>} />
         <Route path="opportunities" element={<OpportunitiesTab project={p} />} />
+        <Route path="opportunities/:opportunityId" element={<OpportunityDetail project={p} />} />
         <Route path="experiments/*" element={<ExperimentsTab project={p} />} />
         <Route path="settings" element={p.isSample ? <Navigate to="../overview" replace /> : <WebsiteSettingsTab project={p} />} />
       </Routes>
@@ -628,6 +628,28 @@ function SetupQr({ launch }: { launch: SetupLaunchResponse }) {
         )}
         <p className="text-xs text-ink-muted">The link and code work once and expire in 10 minutes.</p>
       </div>
+    </div>
+  );
+}
+
+/** Analytics: the supporting views (traffic sources, shopper journeys, customer feedback) under one section. */
+function AnalyticsSection({ project, children }: { project: ProjectDetail; children: ReactNode }) {
+  return (
+    <div>
+      <div className="mb-5">
+        <h2 className="text-[20px] font-semibold text-ink">Analytics</h2>
+        <p className="mt-1 text-sm text-ink-muted">Supporting detail behind your opportunities.</p>
+      </div>
+      <div className="mb-6">
+        <Tabs
+          tabs={[
+            { to: `/app/websites/${project.id}/acquisition`, label: "Traffic sources" },
+            { to: `/app/websites/${project.id}/tests`, label: "Shopper journeys" },
+            { to: `/app/websites/${project.id}/feedback`, label: "Customer feedback" },
+          ]}
+        />
+      </div>
+      {children}
     </div>
   );
 }

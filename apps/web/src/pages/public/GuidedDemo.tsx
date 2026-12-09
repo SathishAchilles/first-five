@@ -8,7 +8,7 @@
  */
 import { VELORA } from "@firstfive/shared";
 import clsx from "clsx";
-import { ArrowRight, Check, Eye, MessageCircle, RotateCcw, ShoppingBag, Sparkles, X } from "lucide-react";
+import { ArrowRight, Check, Eye, MessageCircle, RotateCcw, ShoppingBag, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Logo } from "../../components/layouts";
@@ -50,10 +50,12 @@ export function GuidedDemoPage() {
   const [events, setEvents] = useState<VisitEvent[]>([]);
   const [answer, setAnswer] = useState<string | null>(null);
   const [asked, setAsked] = useState<"no" | "showing" | "answered" | "skipped">("no");
-  const [outcome, setOutcome] = useState<"bought" | "left" | null>(null);
+  const [outcome, setOutcome] = useState<"added" | "left" | null>(null);
   const started = useRef(Date.now());
   const opened = useRef<Record<Section, number>>({ details: 0, ingredients: 0, reviews: 0, delivery: 0 });
   const nextId = useRef(1);
+  const [run, setRun] = useState(0);
+  const timers = useRef<number[]>([]);
 
   useEffect(() => {
     document.title = "See it in action | First Five";
@@ -80,19 +82,19 @@ export function GuidedDemoPage() {
     const label = { details: "product details", ingredients: "the ingredients", reviews: "the reviews", delivery: "delivery information" }[s];
     record(n === 1 ? `Opened ${label}` : `Opened ${label} again`, n > 1);
     if (s === "ingredients" && n >= 2) ask();
-    if (s === "reviews" && opened.current.ingredients >= 1) window.setTimeout(ask, 1500);
+    if (s === "reviews" && opened.current.ingredients >= 1) timers.current.push(window.setTimeout(ask, 1500));
   };
 
-  const onAddToCart = () => {
-    if (outcome) return;
-    record("Added it to the cart");
-    setOutcome("bought");
+  const toOwner = () => {
+    setAct("owner");
+    window.scrollTo({ top: 0 });
   };
-  const onLeave = () => {
+  const endVisit = (result: "added" | "left") => {
     if (outcome) return;
-    record("Chose not to buy");
-    setOutcome("left");
-    ask();
+    record(result === "added" ? "Added it to the cart" : "Chose not to buy");
+    setOutcome(result);
+    if (asked === "answered" || asked === "skipped") toOwner();
+    else setAsked("showing");
   };
   const onAnswer = (text: string | null) => {
     if (text) {
@@ -103,9 +105,14 @@ export function GuidedDemoPage() {
       record("Skipped the question");
       setAsked("skipped");
     }
+    // The question at the end of the visit leads straight to the owner's view.
+    if (outcome) toOwner();
   };
 
   const restart = () => {
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+    setRun((r) => r + 1);
     setAct("shop");
     setEvents([]);
     setAnswer(null);
@@ -165,15 +172,15 @@ export function GuidedDemoPage() {
               </div>
             </div>
             <Store
+              key={run}
               mode="original"
               onOpen={onOpen}
-              onAddToCart={onAddToCart}
-              onLeave={onLeave}
+              onAddToCart={() => endVisit("added")}
+              onLeave={() => endVisit("left")}
               outcome={outcome}
-              question={
-                asked === "showing" ? <QuestionCard onAnswer={onAnswer} /> : asked === "answered" ? <Thanks text="Thanks. That helps the store." /> : null
-              }
+              question={asked === "answered" ? <Thanks text="Thanks. That helps the store." /> : null}
             />
+            {asked === "showing" && <QuestionModal onAnswer={onAnswer} />}
             <div className={clsx("mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 transition-colors", canContinue ? "border-forest bg-surface" : "border-line bg-surface/60")}>
               <p className="text-[14px] text-ink-soft">
                 {canContinue ? "Done shopping? See what the store owner learns from your visit." : "Look around, open what you need, then buy it or leave. First Five is quietly following this visit."}
@@ -186,8 +193,7 @@ export function GuidedDemoPage() {
                     record("Finished browsing without buying");
                     setOutcome("left");
                   }
-                  setAct("owner");
-                  window.scrollTo({ top: 0 });
+                  toOwner();
                 }}
                 className={clsx(
                   "inline-flex h-11 items-center gap-2 rounded-lg px-5 text-[14px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
@@ -246,7 +252,7 @@ function Store({
   onOpen?: (s: Section) => void;
   onAddToCart?: () => void;
   onLeave?: () => void;
-  outcome: "bought" | "left" | null;
+  outcome: "added" | "left" | null;
   question?: ReactNode;
 }) {
   const [open, setOpen] = useState<Section | null>(null);
@@ -276,7 +282,7 @@ function Store({
       <div className="flex items-center justify-between border-b border-line px-5 py-3">
         <span className="text-[16px] font-semibold tracking-[0.28em] text-obsidian">VELORA</span>
         <span className="inline-flex items-center gap-1.5 text-[13px] text-ink-muted">
-          <ShoppingBag className="h-4 w-4" aria-hidden /> Cart ({outcome === "bought" ? 1 : 0})
+          <ShoppingBag className="h-4 w-4" aria-hidden /> Cart ({outcome === "added" ? 1 : 0})
         </span>
       </div>
       <div className="grid gap-6 p-5 sm:grid-cols-[0.8fr_1.2fr] sm:p-7">
@@ -314,7 +320,7 @@ function Store({
               disabled={outcome !== null}
               className="h-11 flex-1 rounded-lg bg-obsidian px-5 text-[15px] font-semibold text-ivory hover:bg-forest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 disabled:opacity-60"
             >
-              {outcome === "bought" ? "Added to cart" : "Add to cart"}
+              {outcome === "added" ? "Added to cart" : "Add to cart"}
             </button>
             {onLeave && (
               <button
@@ -351,28 +357,51 @@ function Store({
   );
 }
 
-function QuestionCard({ onAnswer }: { onAnswer: (text: string | null) => void }) {
+function QuestionModal({ onAnswer }: { onAnswer: (text: string | null) => void }) {
   const [text, setText] = useState("");
+  const first = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    first.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onAnswer(null);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (text.trim()) onAnswer(text.trim().slice(0, 280));
   };
   return (
-    <form onSubmit={submit} className="ff-in rounded-xl border border-forest bg-ivory p-4" aria-label="Optional question from the store">
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-[15px] font-semibold text-obsidian">{QUESTION}</p>
-        <button type="button" onClick={() => onAnswer(null)} className="rounded p-1 text-ink-muted hover:text-obsidian focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" aria-label="Skip the question">
-          <X className="h-4 w-4" aria-hidden />
-        </button>
-      </div>
-      <div className="mt-3 flex flex-wrap gap-2">
-        {QUICK_REPLIES.map((q) => (
-          <button key={q} type="button" onClick={() => onAnswer(q)} className="rounded-full border border-forest px-3 py-1.5 text-[13px] font-medium text-forest hover:bg-forest hover:text-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-            {q}
-          </button>
-        ))}
-      </div>
-      <div className="mt-3 flex gap-2">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-obsidian/40 p-4" role="presentation">
+      <form
+        onSubmit={submit}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="demo-question"
+        className="ff-in max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-forest bg-ivory p-5 shadow-card sm:p-6"
+      >
+        <p className="text-[12px] font-semibold text-ink-muted">A quick question from VELORA</p>
+        <h2 id="demo-question" className="mt-1 text-[18px] font-semibold leading-snug text-obsidian">
+          {QUESTION}
+        </h2>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {QUICK_REPLIES.map((q, i) => (
+            <button
+              key={q}
+              ref={i === 0 ? first : undefined}
+              type="button"
+              onClick={() => onAnswer(q)}
+              className="rounded-full border border-forest px-3 py-1.5 text-[13px] font-medium text-forest hover:bg-forest hover:text-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              {q}
+            </button>
+          ))}
+        </div>
         <label htmlFor="demo-answer" className="sr-only">
           Your answer
         </label>
@@ -382,14 +411,19 @@ function QuestionCard({ onAnswer }: { onAnswer: (text: string | null) => void })
           onChange={(e) => setText(e.target.value)}
           maxLength={280}
           placeholder="Or type your own answer"
-          className="h-10 min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 text-[14px] text-obsidian focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="mt-3 h-11 w-full rounded-lg border border-line bg-surface px-3 text-[14px] text-obsidian focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         />
-        <button type="submit" disabled={!text.trim()} className="h-10 rounded-lg bg-obsidian px-4 text-[14px] font-semibold text-ivory disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
-          Send
-        </button>
-      </div>
-      <p className="mt-2 text-[12px] text-ink-muted">Optional. You can skip it.</p>
-    </form>
+        <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button type="button" onClick={() => onAnswer(null)} className="h-11 rounded-lg border border-line px-4 text-[14px] font-medium text-ink-soft hover:border-forest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+            Skip
+          </button>
+          <button type="submit" disabled={!text.trim()} className="h-11 rounded-lg bg-obsidian px-5 text-[14px] font-semibold text-ivory hover:bg-forest disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+            Submit feedback
+          </button>
+        </div>
+        <p className="mt-3 text-[12px] text-ink-muted">Optional. Tap an answer, type your own, or skip.</p>
+      </form>
+    </div>
   );
 }
 
@@ -416,7 +450,7 @@ function OwnerView({
   events: VisitEvent[];
   answer: string | null;
   asked: string;
-  outcome: "bought" | "left" | null;
+  outcome: "added" | "left" | null;
   fix: Fix;
   ingredientChecks: number;
   onReview: () => void;
@@ -463,7 +497,7 @@ function OwnerView({
           ) : (
             <p className="mt-3 text-[16px] text-obsidian">{asked === "skipped" ? "You skipped the question." : "You weren't asked anything during this visit."}</p>
           )}
-          <p className="mt-4 text-[14px] text-ink-soft">{outcome === "bought" ? "You added it to the cart." : "You left without buying."}</p>
+          <p className="mt-4 text-[14px] text-ink-soft">{outcome === "added" ? "You added it to the cart." : "You left without buying."}</p>
         </section>
 
         <section className="rounded-2xl bg-obsidian p-5 text-ivory" aria-labelledby="learned">
@@ -486,8 +520,8 @@ function OwnerView({
             <>
               <p className="mt-3 text-[17px] leading-snug">Not enough evidence from this visit to name a problem.</p>
               <p className="mt-3 text-[14px] text-sage">
-                {outcome === "bought" && !answer
-                  ? "You bought it without asking for anything, so there is nothing to fix from this visit."
+                {outcome === "added" && !answer
+                  ? "You added it to the cart and didn't say anything was missing, so there is nothing to fix from this visit."
                   : "First Five won't guess a reason. It would keep asking shoppers before changing the store."}
               </p>
               <p className="mt-4 rounded-lg bg-ivory/10 px-3 py-2 text-[14px]">
@@ -533,7 +567,7 @@ function Improvement({ fix, reshop, onReshop, onRestart }: { fix: Exclude<Fix, n
           {fix === "ingredients" ? "Can you see whether it's fragrance-free now?" : "Can you see the delivery cost now?"}
         </h1>
         <div className="mt-5">
-          <Store mode={fix} outcome={bought ? "bought" : null} onAddToCart={() => setBought(true)} />
+          <Store mode={fix} outcome={bought ? "added" : null} onAddToCart={() => setBought(true)} />
         </div>
         <div className="mt-8 rounded-2xl bg-obsidian p-6 text-ivory sm:p-8">
           <h2 className="text-[26px] font-semibold leading-tight sm:text-[32px]">Your feedback informed a better shopping experience.</h2>
